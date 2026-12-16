@@ -1,0 +1,18 @@
+{
+  "name": "@openrollclient/bgs-wasm",
+  "version": "0.1.0",
+  "description": "Deterministic OpenRollClient board generation kernel (WebAssembly ABI 1)",
+  "type": "module",
+  "files": [
+    "kernel.wasm",
+    "THIRD-PARTY-NOTICES.txt"
+  ],
+  "repository": "github:OpenRollClient/orc-bgs-wasm",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./kernel.wasm",
+    "./kernel.wasm": "./kernel.wasm"
+  }
+}
