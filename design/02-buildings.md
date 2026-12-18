@@ -25,7 +25,27 @@ Here is a repeatable paper playtest using two public requests. Coordinates are z
 
 The two solver runs supply the geography. The link, room use, choice and persistent consequences in this exercise are the game design.
 
-**Try the playground separately.** The [expanded Village preset](../docs/layouts.js) uses twelve plots. With seed 73, plot 2 is an Apothecary with the same interior seed, a south door at (28,12), a return at (28,13) and a local entry at (14,27). The generated program places the Study upstairs. Use that room for the ledger. Copying the paper exercise’s street coordinates into this map would send the player to the wrong place.
+**Try the playground separately.** Generate a [Village](../docs/layouts.js), look for an Apothecary in Location and inspect its upstairs Study. Use that room for the ledger. If the village has only smithies, choose Dwelling, set Apothecary, two floors and two room pairs per floor. Use the resulting doors and stair landings. The street and interior coordinates in the paper exercise belong to the raw fixtures.
+
+## How the floor plan changes
+
+The [wing planner](../docs/wings.js) sizes the footprint by use, seed and room count. The entrance edge determines the direction of the hall. Public rooms come first along that approach. On a four-room ground floor the Inn gives its common room a whole wing facing kitchen, taproom and larder. The Shrine, Smithy and Guildhall reserve that space for the sanctuary, forge and council room respectively. The Guardhouse and Apothecary divide both wings. Stairs occupy the common hall and line up across floors.
+
+Try the same seed and four rooms per floor in an Inn and Guardhouse. Hide labels. Find where people gather, which door a guard can watch and how someone leaves without passing through the main activity. Varying room count can truncate a use’s room list or add storage. Check for the specific rooms your adventure requires.
+
+## Read the room before placing occupants
+
+The [placement pass](../docs/places.js) uses room purpose to arrange objects around access paths. Try these five standalone Room presets with equal dimensions. Dungeon also assigns these uses from its route graph.
+
+| Purpose | What to look for | Question for the GM |
+| --- | --- | --- |
+| Dormitory | Beds grouped along a wall, a chest and a light | Can someone search the chest without waking the sleepers? |
+| Treasury | Chests, gold and an alarm plate at the objective | Can the party notice the raised tile before gathering the gold? |
+| Jail | Bars, a cage and a key, preferably on a dead end | Who can get to the key before a guard arrives? |
+| Headquarters | A table, desk, benches and orders near the treasury | Which records reveal the route to the objective? |
+| Food storage | Barrels, sacks, shelves and food near the kitchen when possible | Can the party divert supplies without closing the kitchen route? |
+
+A small room may fit only part of a set. Inspect the returned placements. A row of bars suggests confinement, while the game still needs to decide which boundaries actually lock. Caves use natural props such as crystal, bone and mushrooms. A secret door can conceal an existing shortcut in a dungeon or cave only if closing that doorway leaves the rest of the reachable floor connected. See [encounter placement](03-encounters.md#draft-contract) for reserving these routes and claiming positions.
 
 ## Generate for a purpose
 

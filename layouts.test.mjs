@@ -168,3 +168,23 @@ test('Realm 2024 has a shared bottleneck even with alternate routes enabled', as
   const open = reachable(realm, kinds, cut)
   assert.deepEqual(realm.realm.sites.filter(s => !open.has(index(s.cell))).map(s => s.id), [2])
 })
+
+test('Dungeon and Cave grow distinct wings around halls with smaller terminal chambers',()=>{
+  const shapes=new Set()
+  for (const seed of seeds) {
+    const dungeonPlan=prepare({...dungeon,seed})
+    const cavePlan=prepare({...dungeon,seed,profile:EBgsProfile.Cave,flooding:20})
+    assert.notDeepEqual(dungeonPlan.rooms,cavePlan.rooms)
+    for (const plan of [dungeonPlan,cavePlan]) {
+      const {rooms,connections}=solve(plan)
+      const degree=r=>connections.filter(c=>c.from===r.id||c.to===r.id).length
+      assert.equal(degree(rooms.find(r=>r.role===1)),1)
+      assert.equal(degree(rooms.find(r=>r.role===2)),1)
+      const hall=rooms.find(r=>degree(r)>=3 && r.width>=13)
+      assert.ok(hall)
+      assert.ok(rooms.some(r=>degree(r)===1 && r.width*r.height*2<=hall.width*hall.height))
+      shapes.add(connections.map(c=>c.from+'-'+c.to).join(','))
+    }
+  }
+  assert.ok(shapes.size>100)
+})

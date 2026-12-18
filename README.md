@@ -18,6 +18,8 @@ Drag to pan, scroll to zoom and select **Fit** to recenter. The keyboard also su
 
 Switch between 2D and 3D to inspect the same locations. Stage an ambush, rescue or parley on the current floor. Download the adventure plan to keep linked locations and GM drafts before regenerating. The Node example takes the individual solver request only.
 
+Select a room to focus the map and target the encounter workshop. GM markers show secret doors (S), installed traps (!), creature candidates (C) and interactions (◆). The [placement API guide](design/04-placement.md) and [example](docs/place-example.mjs) show how to use the same places in independent generators.
+
 ## Reproduce a board in Node.js
 
 Save [generate.mjs](docs/generate.mjs) beside your downloaded request. With Node.js 22.17 or newer, run

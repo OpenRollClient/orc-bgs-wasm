@@ -6,11 +6,11 @@
 <link rel="stylesheet" href="style.css">
 <header><div><a href="https://github.com/OpenRollClient" class="brand"><img src="https://avatars.githubusercontent.com/u/294596048?v=4" alt="" width="36" height="36">OpenRollClient</a><nav><a href="#design">Design</a><a href="#examples">Examples</a><a href="https://github.com/OpenRollClient/orc-bgs-wasm">GitHub ↗</a></nav></div></header>
 <main>
-<div class="intro"><div><small>BGS &nbsp; / &nbsp; WEBASSEMBLY &nbsp; 0.1.0</small><h1>Battlegrounds</h1></div><p>Explore connected rooms and streets in 2D or 3D. Stage a scene and take it to your table.</p></div>
+<div class="intro"><div><small>BGS &nbsp; / &nbsp; WEBASSEMBLY &nbsp; 0.1.0</small><h1>Battlegrounds</h1></div><p>Explore a furnished stronghold. Select a room to inspect its occupants, hidden routes and defenses.</p></div>
 <section class="studio">
 <form id="controls">
 <div class="row"><h2>Board settings</h2><button type="button" id="reset" class="link">Reset</button></div>
-<label>Board type<select id="profile"><option>Village</option><option>Dungeon</option><option>Cave</option><option>Dwelling</option><option>Room</option><option>City</option><option>Realm</option></select></label>
+<label>Board type<select id="profile"><option>Dungeon</option><option>Village</option><option>Cave</option><option>Dwelling</option><option>Room</option><option>City</option><option>Realm</option></select></label>
 <label for="seed">Seed</label><div class="row"><input id="seed" inputmode="numeric" type="number" required min="0" max="4294967295" step="1"><button type="button" id="random" title="Generate a random seed and board">Shuffle</button></div>
 <details id="options" open><summary>Profile settings</summary><div id="fields"></div></details>
 <details><summary>Architecture</summary><div id="finishes"></div><p>Choose interior finishes. Ceilings are recorded in the plan and cut away for play.</p></details>
@@ -21,16 +21,16 @@
 <article>
 <div class="bar"><h2 id="title">Map preview</h2><div class="row modes"><button id="flat" aria-pressed="true">2D plan</button><button id="relief" aria-pressed="false">3D model</button></div>
 <div class="row tools"><select id="floor" aria-label="Floor" hidden><option>Ground</option><option>Upper</option></select><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div></div>
-<div class="trail"><label id="places">Location<select id="place"></select></label><button id="back" hidden>Return outside</button><label class="switch"><input id="labels" type="checkbox" checked> Labels</label></div>
+<div class="trail"><label id="places">Location<select id="place"></select></label><button id="back" hidden>Return outside</button><label id="roomPicker" hidden>Inspect<select id="room"></select></label><label class="switch" id="gmWrap"><input id="gm" type="checkbox" checked> GM</label><label class="switch"><input id="labels" type="checkbox" checked> Labels</label></div>
 <div id="view"><div id="camera" hidden><button id="left" aria-label="Rotate left">↶</button><select id="tilt" aria-label="View angle"><option value="30">Low</option><option value="42" selected>Isometric</option><option value="62">High</option></select><button id="right" aria-label="Rotate right">↷</button></div><canvas id="map" tabindex="0" aria-label="Generated board. Use arrow keys to pan and plus or minus to zoom."></canvas><output id="cell"></output></div>
-<div id="route"></div><div id="legend"></div><div id="sites"></div>
+<div id="inventory" hidden></div><div id="route"></div><div id="legend"></div><div id="sites"></div>
 <div class="foot"><span id="stats"></span><span>Drag to pan · Scroll to zoom</span></div>
 </article>
 </section>
 <section class="request" id="director">
 <div class="bar"><h2>Encounter workshop</h2><div class="row"><button hidden id="clear">Clear</button><button id="stage">Stage encounter</button></div></div>
 <div id="party">
-<label>Scene<select id="event"><option>Ambush</option><option>Rescue</option><option>Parley</option></select></label>
+<label id="targetWrap">Target room<select id="target"></select></label><label>Scene<select id="event"><option>Ambush</option><option>Rescue</option><option>Parley</option></select></label>
 <label>Creature slug<input id="slug" list="creatures" value="goblin" required maxlength="56" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label>
 <datalist id="creatures"><option value="goblin"><option value="wolf"><option value="hobgoblin"><option value="goblin-archer"></datalist>
 <label>Creatures<input id="count" type="number" min="0" max="6" required value="3"></label>
@@ -52,7 +52,7 @@
 <a href="https://github.com/OpenRollClient/orc-bgs-wasm/tree/main/design">Read the game design guide ↗</a></section>
 <section id="examples"><small>DEVELOPER GUIDE</small><h2>Rebuild the board</h2>
 <p>Download the request above as <code>request.json</code>. The same complete request and solver version reproduce the layout. Zero is a valid seed. A seed alone does not capture dimensions, room positions or other constraints.</p>
-<p>In City, choose a district to see individual blocks move with the seed. Overview shows the shared street plan. In Dwelling, switch floors above the map. In Village, give the bridge enough cells to span the river.</p><h3>Node.js · 22.17+</h3><p>Save <a href="generate.mjs" download>generate.mjs</a> beside the request, then run</p><pre>npm install @openrollclient/bgs@0.1.0
+<p>In City, choose a district to see individual blocks move with the seed. Overview shows the shared street plan. In Dwelling, switch floors above the map. In Village, give the bridge enough cells to span the river.</p><p>Build a separate encounter or loot generator with the <a href="https://github.com/OpenRollClient/orc-bgs-wasm/blob/main/design/04-placement.md">placement guide</a> and <a href="https://github.com/OpenRollClient/orc-bgs-wasm/blob/main/docs/place-example.mjs">runnable example</a>. GM hides map annotations when unchecked. Keep the complete adventure private.</p><h3>Node.js · 22.17+</h3><p>Save <a href="generate.mjs" download>generate.mjs</a> beside the request, then run</p><pre>npm install @openrollclient/bgs@0.1.0
 node generate.mjs request.json</pre>
 <h3>Browser · ES modules</h3><p>Save this HTML beside the request in a copy of <a href="https://github.com/OpenRollClient/orc-bgs-wasm/tree/main/docs">docs</a>. Serve the folder over HTTP. The <a href="worker.js">playground worker</a> runs the same solver off the main thread.</p>
 <pre>&lt;script type="module"&gt;

@@ -57,8 +57,28 @@ test('The bell under the causeway replays from the raw fixture',()=>{
   req.seed=0
   const layout=solve(req)
   const [level]=describe(layout,req,'Dungeon',{finish:{}}).levels
+  // The historical encounter uses bare geometry.
+  level.placements=[]
+  level.secrets=[]
   const draft=stage(layout,level,35,{scene:2,creature:'watcher',count:2,traps:1})
   assert.deepEqual(draft.spawns.map(s=>s.cell),[{a:46,b:41},{a:45,b:41}])
   assert.deepEqual(draft.traps[0].cell,{a:19,b:57})
   assert.deepEqual(draft.traps[0].clueCell,{a:19,b:56})
+})
+test('a crowded jail reports missing placements and cannot spill into a neighbor',()=>{
+  const form=initialize(fixture('Dungeon'),'Dungeon')
+  form.seed=0
+  const req=requestFor(form,'Dungeon'), layout=solve(req)
+  const [level]=describe(layout,req,'Dungeon',form).levels
+  const jail=level.rooms.find(r=>r.purpose==='Jail')
+  const options={roomId:jail.id,count:100,traps:5,scene:1,creature:'guard'}
+  const draft=stage(layout,level,27,options)
+  assert.ok(draft.shortfall>0 && draft.spawns.length>0)
+  const occupied=level.placements.filter(p=>p.category!=='creature')
+  for(const {cell} of [...draft.spawns,...draft.traps]){
+    assert.ok(cell.a>=jail.position.a && cell.a<jail.position.a+jail.width)
+    assert.ok(cell.b>=jail.position.b && cell.b<jail.position.b+jail.height)
+    assert.ok(!occupied.some(p=>p.cell.a===cell.a&&p.cell.b===cell.b))
+  }
+  assert.equal(stage(layout,level,27,{...options,roomId:-1}).shortfall,105)
 })

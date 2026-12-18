@@ -1,3 +1,5 @@
+import { building } from './wings.js'
+import { furnish } from './places.js'
 import { defaults, prepare, settings } from './layouts.js'
 
 export const programs = {
@@ -11,7 +13,7 @@ export const programs = {
   Tower: ['Entry hall','Laboratory','Library','Gallery','Observatory','Study']
 }
 const kinds=Object.keys(programs)
-const functions=['Hall','Kitchen','Bedchamber','Vault','Guard post','Library','Sanctuary','Laboratory','Prison','Crypt']
+const functions=['Dormitory','Treasury','Jail','Headquarters','Food storage','Hall','Kitchen','Bedchamber','Vault','Guard post','Library','Sanctuary','Laboratory','Prison','Crypt']
 export const materials={
   walls:['Masonry','Oak frame','Basalt','Sandstone','Ice'],
   floor:['Flagstone','Oak boards','Slate','Sand','Marble'],
@@ -40,27 +42,6 @@ function mix(seed,id){
   x=Math.imul(x^(x>>>15),0x846ca68b)
   return (x^(x>>>16))>>>0
 }
-function building(template,seed,type,levels,pairs,edge){
-  const result=structuredClone(template)
-  result.seed=seed
-  const dwelling=result.dwelling
-  dwelling.entryEdge=edge
-  dwelling.stairLandings=[{a:14,b:22},{a:14,b:5}].slice(0,levels-1)
-  dwelling.floors=Array.from({length:levels},(_,id)=>{
-    const rooms=[]
-    const number=pairs || Math.max(1,Math.min(3,Math.ceil((programs[type].length-2*id)/(2*(levels-id)))))
-    const pitch=Math.floor(24/number)
-    for(let i=0;i<number*2;i++){
-      const salt=mix(seed,1000*kinds.indexOf(type)+100*id+i+1)
-      const width=5+salt%4
-      const height=Math.min(10,pitch-2)-((salt>>>5)%2)
-      const b=4+Math.floor(i/2)*pitch+((salt>>>7)%2)
-      rooms.push({id:100*(id+1)+i+1,role:i+1,width,height,position:{a:i%2?16:13-width,b}})
-    }
-    return {id,rooms}
-  })
-  return result
-}
 export function requestFor(input,name){
   const {finish, ...raw}=structuredClone(input)
   const {params,...base}=raw
@@ -70,8 +51,8 @@ export function requestFor(input,name){
     return {...base,width:width+4,height:height+4,rooms:[{id:1,role:1,width,height,position:{a:2,b:2}}],
       blocked:[],connections:[],entrance:{room:1,cell:{a:2,b:2+Math.floor(height/2)}}}
   }
+  if(name==='Cave')raw.profile=2
   const prepared=prepare(raw)
-  if(name==='Cave')prepared.profile=2
   return prepared
 }
 function style(choice,type){
@@ -126,7 +107,10 @@ export function describe(layout,request,type,form,id='origin'){
       if([stair.lowerFloor,stair.upperFloor].includes(i))
         exits.push({kind:'stairs',cell:stair.landing,toFloor:i===stair.lowerFloor?stair.upperFloor:stair.lowerFloor})
     }
-    return {floor:i,entry,rooms,doors,exits}
+    const level=furnish(layout,{floor:i,entry,rooms,doors,exits},request.seed,type)
+    level.scope=id+'/floor-'+i
+    for(const item of [...level.placements,...level.secrets])item.id=level.scope+'/'+item.id
+    return level
   })
   return {id,type,request,finish,levels}
 }
@@ -134,17 +118,28 @@ export const useFor=(name,form)=>name==='Dwelling'?kinds[form.params.type]:name
 
 // Encounter drafts use a separate random stream. Reserve shortest access routes
 // before selecting any occupied or hazardous square.
-export function stage(layout,level,seed,{count,traps,creature,scene}){
+export function stage(layout,level,seed,{count,traps,creature,scene,roomId}){
   const {width:w,height:h}=layout
   const cells=level.floor?layout.dwelling.upperFloors[level.floor-1].cells:layout.cells
   const key=p=>p.b*w+p.a
   const point=i=>({a:i%w,b:Math.floor(i/w)})
   const neighbors=i=>[i%w?i-1:-1,i%w<w-1?i+1:-1,i-w,i+w].filter(j=>j>=0&&j<w*h)
+  const closed=new Set(level.secrets.map(s=>key(s.cell)))
+  const reserved=new Set()
+  const sockets=new Set()
+  for(const p of level.placements){
+    if(p.blocking||p.category==='trap')closed.add(key(p.cell))
+    if(p.category==='creature')sockets.add(key(p.cell))
+    else reserved.add(key(p.cell))
+  }
+  const target=level.rooms.find(r=>r.id===roomId)
+  const inside=i=>roomId===undefined || !!target && (i%w>=target.position.a && i%w<target.position.a+target.width &&
+    Math.floor(i/w)>=target.position.b && Math.floor(i/w)<target.position.b+target.height)
   const start=key(level.entry)
   const prev=new Map([[start,-1]]),dist=new Map([[start,0]]),queue=[start]
   for(const i of queue){
     for(const next of neighbors(i)){
-      if(prev.has(next)||![1,2,3,6,7,9].includes(cells[next]))continue
+      if(closed.has(next)||prev.has(next)||![1,2,3,6,7,9].includes(cells[next]))continue
       prev.set(next,i)
       dist.set(next,dist.get(i)+1)
       queue.push(next)
@@ -168,26 +163,26 @@ export function stage(layout,level,seed,{count,traps,creature,scene}){
   for(const p of layout.village?.plots??[])protect(key(p.approach))
   for(const p of layout.city?.blocks??[])protect(key(p.frontage))
   for(const p of layout.village?.terminals??[])protect(key(p))
-  const candidates=queue.filter(i=>dist.get(i)>=4 && [1,9].includes(cells[i]) && !safe.has(i) &&
+  const candidates=queue.filter(i=>inside(i)&&!reserved.has(i)&&dist.get(i)>=4 && [1,9].includes(cells[i]) && !safe.has(i) &&
     neighbors(i).every(j=>![3,6].includes(cells[j])))
-  candidates.sort((a,b)=>mix(seed,a)-mix(seed,b))
+  candidates.sort((a,b)=>Number(sockets.has(b))-Number(sockets.has(a))||mix(seed,a)-mix(seed,b))
   const chosen=new Set()
   const origin=candidates[0]
   const adjacent=i=>Math.abs(i%w-origin%w)+Math.abs(Math.floor(i/w)-Math.floor(origin/w))
   const group=candidates.filter(i=>adjacent(i)<=5)
   const spawns=group.slice(0,count).map((i,j)=>{
     chosen.add(i)
-    return {id:'spawn-'+(j+1),anchorId:'',cell:point(i),creatureSlug:creature,count:1,flags:2048,brain:'',type:'',facing:0}
+    return {id:level.scope+'/spawn-'+(j+1),anchorId:'',cell:point(i),creatureSlug:creature,count:1,flags:2048,brain:'',type:'',facing:0}
   })
   const hazards=[]
   for(const i of candidates){
     if(hazards.length>=traps)break
-    if(chosen.has(i)||neighbors(i).some(j=>chosen.has(j)))continue
-    const clue=neighbors(i).find(j=>prev.has(j)&&!chosen.has(j)&&dist.get(j)<dist.get(i))
+    if(sockets.has(i)||chosen.has(i)||neighbors(i).some(j=>chosen.has(j)))continue
+    const clue=neighbors(i).find(j=>prev.has(j)&&!reserved.has(j)&&!chosen.has(j)&&dist.get(j)<dist.get(i))
     if(clue===undefined)continue
     chosen.add(i); chosen.add(clue)
     const outside=cells[i]===9
-    hazards.push({id:'trap-'+(hazards.length+1),cell:point(i),clueCell:point(clue),
+    hazards.push({id:level.scope+'/trap-'+(hazards.length+1),cell:point(i),clueCell:point(clue),
       clue:outside?'Bent stems and a taut cord':'Scratches around a raised tile',
       trigger:outside?'Snare line pulled':'Weight on the plate',
       effect:outside?'A net holds the traveller':'A bell alerts the watch',
@@ -200,5 +195,5 @@ export function stage(layout,level,seed,{count,traps,creature,scene}){
   ]
   const [title,stakes,trigger,alternative,end]=plans[scene]
   return {title,stakes,trigger,alternative,end,seed,spawns,traps:hazards,
-    requested:{count,traps},shortfall:count-spawns.length+traps-hazards.length}
+    requested:{count,traps,roomId},shortfall:count-spawns.length+traps-hazards.length}
 }

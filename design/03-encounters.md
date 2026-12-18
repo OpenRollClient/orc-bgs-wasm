@@ -4,7 +4,7 @@
 
 **The player should notice something, predict a consequence and make a choice before the danger resolves.** A good encounter changes what the party knows, who trusts them or which route they prefer. An empty room can give that choice space to matter.
 
-BGS 0.1.0 solves geometry. The [playground](../docs/adventure.js) stages a deterministic **GM draft** on top of a solved floor. Its markers and prompts are useful for preparation. A GM still adjudicates movement, discovery, actions and lasting consequences. The first scene below is playable by hand. The placement, rules and live-play requirements that follow are design targets.
+BGS 0.1.0 solves geometry. The [playground](../docs/adventure.js) stages a deterministic **GM draft** on top of a solved floor. Its markers and prompts are useful for preparation. A GM still adjudicates movement, discovery, actions and lasting consequences. The first scene below is playable by hand. The draft contract below describes current placement. Rules and live-play requirements remain design targets.
 
 ## Play now · The bell under the causeway
 
@@ -27,6 +27,9 @@ if (!result.ok) throw Error(JSON.stringify(result.error))
 const { layout } = result
 const form = { finish: { walls: 0, floor: 0, ceiling: 0 } }
 const [level] = describe(layout, request, 'Dungeon', form).levels
+// Reproduce this historical bare floor only. Keep both arrays for furnished play.
+level.placements = []
+level.secrets = []
 const draft = stage(layout, level, 35, { scene: 2, creature: 'watcher', count: 2, traps: 1 })
 console.log(JSON.stringify(draft, null, 2))
 ```
@@ -59,12 +62,29 @@ Keep the solved request intact. Call `stage(layout, level, seed, options)` separ
 | --- | --- |
 | `seed`, `scene` | An unsigned 32-bit staging seed including zero. Scene indices are 0 Ambush, 1 Rescue and 2 Parley. |
 | `creature`, `count`, `traps` | A slug, zero to six creature placements and zero to four traps requested. Both counts may be zero. |
+| `roomId` | Optionally select a room on this floor. Use its numeric ID. Check that it exists first, since an unmatched ID leaves the whole floor available. |
 | `title`, `stakes`, `trigger`, `alternative`, `end` | A scene prompt. The GM supplies any named captive, key, reward or other dependency. |
 | `spawns[]` | Each entry carries `id`, `anchorId`, `cell`, `creatureSlug`, `count` of one, `flags`, `brain`, `type` and `facing`. The consumer must resolve the slug and validate the footprint. |
 | `traps[]` | Each entry carries `id`, `cell`, `clueCell`, `clue`, `trigger`, `effect` and `counter`. A clue square suggests a place to reveal information. |
 | `requested`, `shortfall` | Compare requested counts to each returned array. Shortfall totals the unplaced creatures and traps. Accept fewer, revise the brief or try a new staging seed. |
 
-The draft reserves paths from one entry to reachable landmarks, samples room or field squares at least four steps away and groups creatures near an initial candidate. A nearby square might be across a wall. A clue on the way in can be missed on the way back. Treat both as review items before play.
+Use the [positioner](../docs/places.js) when a different generator chooses who appears and why. On a furnished Dungeon floor, a rescue generator can request one guard position and choose its own guard profile.
+
+```js
+import { position } from './docs/places.js'
+
+const guard = position(level, {
+  category: 'creature', purpose: 'Jail', count: 1, seed: 35, occupied: []
+})
+const occupied = guard.placements.map(p => p.cell)
+const prisoner = position(level, {
+  category: 'entity', purpose: 'Jail', count: 1, seed: 36, occupied
+})
+```
+
+Run this example on a freshly described floor, before clearing anything. Check both shortfalls. If either position is missing, revise the scene. Carry claimed cells forward between calls. A creature or entity position is an available anchor. Furniture, props, items and traps identify existing placements. The selection step leaves the underlying room intact. The game resolves identities, sizes and actions.
+
+The playground treats secret doors as closed and routes around blocking furnishings and built-in traps. Staged creatures prefer eligible creature anchors. Extra traps avoid creature anchors and existing placements. Asking for zero additional traps leaves a treasury’s built-in plate in place. The draft reserves paths from one entry to reachable landmarks, samples room or field squares at least four steps away and groups creatures near an initial candidate. A nearby square might be across a wall. A clue on the way in can be missed on the way back. Treat both as review items before play.
 
 ## Placement and refusals
 

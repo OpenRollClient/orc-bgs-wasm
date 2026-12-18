@@ -1,5 +1,5 @@
 import { BgsWorkerClient } from './bgs/worker.js'
-import { render, showEncounter } from './map.js'
+import { render, showEncounter, focusRoom } from './map.js'
 import { initialize, options, finishControls, requestFor, sitesFor, describe, stage, useFor } from './adventure.js'
 
 const $ = id => document.getElementById(id)
@@ -139,8 +139,36 @@ function visit(id,index=0){
   $('floor').replaceChildren(...current.levels.map(l=>new Option('Floor '+(l.floor+1),l.floor)))
   $('floor').selectedIndex=index
   const stairs=level.exits.filter(e=>e.kind==='stairs')
-  render(layout,index,{finish:current.finish,buildings:link?[]:plan.links,enter:visit,visit:i=>visit(id,i),
+  for(const key of ['room','target']){
+    $(key).replaceChildren(new Option('Whole floor',''),...level.rooms.map(r=>new Option(r.purpose+' · '+r.width+' × '+r.height+' (#'+r.id+')',r.id)))
+  }
+  for(const key of ['roomPicker','targetWrap','gmWrap','inventory'])$(key).hidden=!level.rooms.length
+  function inspect(value,focus){
+    const room=level.rooms.find(r=>String(r.id)===String(value))
+    $('room').value=room?room.id:''
+    if(focus){focusRoom(room);$('target').value=$('room').value}
+    const list=level.placements.filter(p=>!room||p.roomId===room.id)
+    const gm=$('gm').checked
+    const summary=$('inventory')
+    summary.textContent=room?room.purpose+' · '+room.width+' × '+room.height+' · '+coord(room.position):
+      level.rooms.length+' rooms · Select a room to zoom in and aim the encounter.'
+    if(room){
+      const counts=new Map()
+      for(const p of list)if(['furniture','prop','item'].includes(p.category))counts.set(p.kind,(counts.get(p.kind)||0)+1)
+      paragraph('inventory',[...counts].map(([k,n])=>n>1?n+' × '+k:k).join(' · '))
+      if(gm)for(const p of list.filter(p=>['creature','entity','item'].includes(p.category)))
+        paragraph('inventory',p.category+' · '+p.kind+' '+coord(p.cell))
+    }
+    if(gm){
+      for(const s of level.secrets)if(!room||[s.from,s.to].includes(room.id))
+        paragraph('inventory','S · Secret door '+coord(s.cell)+' · '+s.clue)
+      for(const p of list.filter(p=>p.category==='trap'))paragraph('inventory','! · '+p.kind+' '+coord(p.cell)+' · '+p.clue+' · '+p.trigger+' → '+p.effect+' · '+p.counter)
+    }
+  }
+  $('room').onchange=()=>inspect($('room').value,true)
+  render(layout,index,{level,inspect,finish:current.finish,buildings:link?[]:plan.links,enter:visit,visit:i=>visit(id,i),
     exit:level.exits.find(e=>e.kind==='exit')?.cell,stairs,outside:link?()=>visit('origin'):null})
+  inspect('',false)
   $('title').textContent=name
   $('stats').textContent=layout.width+' × '+layout.height+' · Seed '+current.request.seed+' · '+layout.work.toLocaleString()+' work'
   $('route').textContent=link?'Street return '+coord(link.returnCell)+' · Entrance '+coord(link.arrival):
@@ -180,13 +208,14 @@ function active(e){return e.location===current.id&&e.floor===floor}
 function displayEncounter(){
   const {plan}=adventure
   const item=plan.encounters.find(active)
-  showEncounter(item)
+  showEncounter(item?.draft)
   $('brief').replaceChildren()
   $('stage').disabled=false
   $('reroll').disabled=false
   $('clear').hidden=!item
   if(item){
     const {draft:d}=item
+    $('target').value=d.requested.roomId??''
     $('roll').value=d.seed
     $('event').selectedIndex=item.scene
     $('count').value=d.requested.count
@@ -205,7 +234,7 @@ function stageHere(){
   const {plan,layouts}=adventure
   const scene=$('event').selectedIndex,creature=$('slug').value
   const draft=stage(layouts[plan.locations.indexOf(current)],current.levels[floor],$('roll').valueAsNumber,
-    {count:$('count').valueAsNumber,traps:$('traps').valueAsNumber,creature,scene})
+    {roomId:$('target').value?Number($('target').value):undefined,count:$('count').valueAsNumber,traps:$('traps').valueAsNumber,creature,scene})
   plan.encounters=plan.encounters.filter(e=>!active(e))
   plan.encounters.push({location:current.id,floor,scene,creature,draft})
   displayEncounter()

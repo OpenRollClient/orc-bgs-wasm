@@ -141,3 +141,10 @@ main,header>div{width:min(1470px,94%)}
  #route{font-size:12px}
 }
 [hidden]{display:none!important}
+#inventory{padding:12px 18px;background:#1e2035;color:#eee8db;line-height:1.5;font-size:14px}
+#inventory p{margin:4px 0;color:#d0cae4}
+#room{max-width:190px}
+.trail{flex-wrap:wrap}
+#gmWrap{margin-left:auto}
+#gmWrap+.switch{margin-left:0}
+@media(max-width:550px){#room{max-width:145px}#inventory{font-size:13px}}

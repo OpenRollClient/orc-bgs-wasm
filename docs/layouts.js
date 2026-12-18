@@ -16,7 +16,7 @@ export const settings = {
 }
 
 export function defaults(request) {
-  if (request.profile === EBgsProfile.Dungeon) {
+  if (request.profile === EBgsProfile.Dungeon || request.profile === EBgsProfile.Cave) {
     return { ...request, params: { count: 12, size: 7, gap: 3, loops: 2 } }
   }
   if (request.profile === EBgsProfile.Village) {
@@ -38,56 +38,108 @@ function random(seed) {
 
 // Only the inputs are designed here. BGS places buildings and solves all paths.
 export function prepare(request) {
-  if (request.profile !== EBgsProfile.Dungeon && request.profile !== EBgsProfile.Village) return request
+  if (![EBgsProfile.Dungeon, EBgsProfile.Cave, EBgsProfile.Village].includes(request.profile)) return request
   const { params, ...raw } = request.params ? request : defaults(request)
-  const plan = request.profile === EBgsProfile.Dungeon ? dungeon : village
-  return plan(raw, params, random(raw.seed))
+  const plan = request.profile === EBgsProfile.Village ? village : dungeon
+  return plan(raw, params, random(raw.profile === EBgsProfile.Cave ? raw.seed ^ 0xace59ab3 : raw.seed))
 }
 
 function dungeon(request, { count, size, gap, loops }, pick) {
+  if (!Number.isInteger(count) || count<8 || count>16 || ![1,2].includes(loops))
+    throw new RangeError('Use 8–16 rooms with one or two loops.')
   const rooms = [], connections = []
-  // A bay reserves the largest possible room plus the selected clear space.
-  // Even the smallest rooms overlap on the transverse axis of each link.
-  const pitch = size + 3 + gap
-  function room(col, row, role = 0) {
-    const width = size + pick(4), height = size + pick(4)
-    const position = {
-      a: col * pitch + pick(size + 4 - width),
-      b: row * pitch + pick(size + 4 - height)
+  // Grow from a central circuit. Reconnect a branch for a second loop,
+  // leaving room for two offshoots for arrival and reward.
+  const cave = request.profile === EBgsProfile.Cave
+  const side = count > 12 ? 5 : 4
+  const nodes = []
+  function add(x,y,...parents) {
+    const node = {x,y,links:parents}
+    for (const parent of parents) parent.links.push(node)
+    nodes.push(node)
+    return node
+  }
+  const root = add(1,1)
+  add(2,2,add(2,1,root),add(1,2,root))
+  let extra = loops-1
+  while (nodes.length < count) {
+    const frontier = []
+    for (let x=0;x<side;x++) for (let y=0;y<side;y++) {
+      if (nodes.some(n=>n.x===x && n.y===y)) continue
+      const near = nodes.filter(n=>Math.abs(n.x-x)+Math.abs(n.y-y)===1)
+      if (near.length) frontier.push({x,y,near})
     }
-    const id = (rooms.length + 1) * 10
-    rooms.push({ id, role, width, height, position })
-    return id
+    const joins = frontier.filter(f => f.near.length >= 2)
+    const join = extra && joins.length && (count-nodes.length <= 3 || pick(3) === 0)
+    const options = join ? joins : frontier
+    const {x,y,near} = options[pick(options.length)]
+    const parent = near.splice(pick(near.length),1)[0]
+    if (join) {
+      add(x,y,parent,near[pick(near.length)])
+      extra--
+    } else add(x,y,parent)
   }
-  function link(a, b) {
-    connections.push({ id: connections.length + 1, from: Math.min(a, b), to: Math.max(a, b) })
+  function distances(start) {
+    const depth = new Map([[start,0]])
+    for (const [node,d] of depth)
+      for (const n of node.links) if (!depth.has(n)) depth.set(n,d+1)
+    return depth
   }
-
-  // Two galleries joined in two or three places. Reserve opposite wings
-  // for the entry and objective so both are always distinct branches.
-  const start = pick(2)
-  const entry = room(0, start, 1)
-  const rows = [0, 1].map(row => {
-    const ids = [1, 2, 3].map(col => room(col, row))
-    link(ids[0], ids[1])
-    link(ids[1], ids[2])
-    return ids
-  })
-  const omitted = loops === 1 ? pick(3) : -1
-  for (let col = 0; col < 3; col++) {
-    if (col !== omitted) link(rows[0][col], rows[1][col])
+  const leaves = nodes.filter(n=>n.links.length === 1)
+  if (extra || leaves.length < 2) return dungeon(request,{count,size,gap,loops},pick)
+  let start, goal, longest = -1
+  for (const leaf of leaves) {
+    const depth = distances(leaf)
+    for (const other of leaves) if (depth.get(other)>longest) {
+      start=leaf
+      goal=other
+      longest=depth.get(other)
+    }
   }
-  link(entry, rows[start][0])
-  link(rows[1 - start][2], room(4, 1 - start, 2))
-  const wings = [
-    [0, 1 - start, rows[1 - start][0]], [4, start, rows[start][2]],
-    ...rows[0].map((id, col) => [col + 1, -1, id]),
-    ...rows[1].map((id, col) => [col + 1, 2, id])
-  ]
-  while (rooms.length < count) {
-    const [col, row, anchor] = wings.splice(pick(wings.length), 1)[0]
-    link(anchor, room(col, row))
+  // Vary the span of whole rows and columns so larger halls do not
+  // require long empty corridors between smaller chambers.
+  function bands() {
+    let pos=0
+    return Array.from({length:side},()=>{
+      const span = size+2+pick(cave?6:5)
+      const band = {pos,span}
+      pos += span+gap
+      return band
+    })
   }
+  const cols=bands(), rows=bands()
+  const hub = nodes.find(n=>n.links.length>=3)
+  cols[hub.x].span = size+7
+  // Stagger whole galleries, preserving at least five cells of
+  // transverse overlap for vertical connections.
+  let offset=0
+  for(const row of rows) {
+    offset+=pick(2*Math.max(0,size-5)+1)-Math.max(0,size-5)
+    row.shift=offset
+  }
+  for (let i=1;i<side;i++) cols[i].pos=cols[i-1].pos+cols[i-1].span+gap
+  for (const n of distances(start).keys()) {
+    const col=cols[n.x], row=rows[n.y]
+    const inset=()=> n.links.length>=3 ? pick(2) : pick(3)
+    const dx=inset(), dy=inset()
+    const position={a:col.pos+pick(dx+1),b:row.pos+pick(dy+1)}
+    let width=col.span-dx, height=row.span-dy
+    // Recess terminal rooms against the connecting wall, keeping their
+    // door nearby while opening up irregular gaps between the wings.
+    if(n.links.length===1 && n!==goal){
+      const parent=n.links[0]
+      width=size
+      height=size
+      position.a=col.pos+(parent.x===n.x?Math.floor((col.span-size)/2):parent.x>n.x?col.span-size:0)
+      position.b=row.pos+(parent.y===n.y?Math.floor((row.span-size)/2):parent.y>n.y?row.span-size:0)
+    }
+    position.a+=row.shift
+    n.id=(rooms.length+1)*10
+    rooms.push({id:n.id,role:n===start?1:n===goal?2:0,width,height,position})
+    for (const prior of n.links) if (prior.id)
+      connections.push({id:connections.length+1,from:prior.id,to:n.id})
+  }
+  const entry=start.id
 
   // Crop unoccupied bays, leaving a two-cell rim around the actual rooms.
   const left = Math.min(...rooms.map(r => r.position.a)) - 2
@@ -122,6 +174,11 @@ function village(request, { buildings, workshops }, pick) {
     { a: east, b: height - 4 - pick(2) },
     { a: east + 5, b: center + 2 + pick(2) }
   ]
+  if(west===11){
+    terminals[0].a-=5
+    terminals[4].a+=4
+    terminals[5].a+=5
+  }
   // Draw the requested mix without replacement. Give the larger buildings
   // first choice of frontage, leaving compact plots to fill the gaps.
   const plots = Array.from({ length: buildings }, (_, i) => {

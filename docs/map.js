@@ -24,7 +24,15 @@ function paint(){
   ctx.drawImage(board.image,0,0,a,b)
   actions=[]
   const all=[...pins]
-  if(encounter){
+  if($('gm').checked){
+    for(const s of meta.level.secrets)all.push({point:s.cell,label:'S',ink:'#61358e'})
+    for(const p of meta.level.placements){
+      if(p.category==='trap')all.push({point:p.cell,label:'!',ink:'#b63727'})
+      if(zoom>1.4&&['creature','entity'].includes(p.category))
+        all.push({point:p.cell,label:p.category==='creature'?'C':'◆',ink:'#155650'})
+    }
+  }
+  if(encounter&&$('gm').checked){
     for(const [i,spawn] of encounter.spawns.entries())all.push({point:spawn.cell,label:'C'+(i+1),ink:'#a83047'})
     for(const [i,trap] of encounter.traps.entries())all.push({point:trap.cell,label:'T'+(i+1),ink:'#7d441a'})
   }
@@ -52,7 +60,7 @@ function draw(){
 }
 function project(){
   if(!layout)return
-  board=scene(layout,upper,relief?angle:0,relief?elevation:90,meta.finish)
+  board=scene(layout,upper,relief?angle:0,relief?elevation:90,meta.finish,meta.level)
   $('cell').value=''
   draw()
 }
@@ -62,26 +70,45 @@ function fit(){
   $('cell').value=''
   draw()
 }
+function restoreFocus(){
+  const room=meta?.level.rooms.find(r=>String(r.id)===$('room').value)
+  focusRoom(room)
+}
 function view(is3d){
   relief=is3d
   $('flat').setAttribute('aria-pressed',String(!relief))
   $('relief').setAttribute('aria-pressed',String(relief))
   $('camera').hidden=!relief
   project()
-  fit()
+  restoreFocus()
 }
 $('flat').onclick=()=>view(false)
 $('relief').onclick=()=>view(true)
 $('labels').onchange=draw
+$('gm').onchange=()=>{draw();meta?.inspect($('room').value,false)}
+export function focusRoom(room){
+  if(!room)return fit()
+  const [x,y]=board.project(room.position.a+room.width/2,room.position.b+room.height/2,0)
+  zoom=1
+  zoom=Math.min(9,Math.max(1.55,Math.min(canvas.clientWidth,canvas.clientHeight)/(unit()*(Math.max(room.width,room.height)*1.4+4))))
+  panX=(board.width/2-x)*unit()
+  panY=(board.height/2-y)*unit()
+  draw()
+}
+function roomAt(a,b){
+  return meta.level.rooms.find(r=>a>=r.position.a&&a<r.position.a+r.width&&b>=r.position.b&&b<r.position.b+r.height)
+}
 function rotate(step){
   angle=(angle+step+360)%360
   project()
+  restoreFocus()
 }
 $('left').onclick=()=>rotate(-30)
 $('right').onclick=()=>rotate(30)
 $('tilt').onchange=()=>{
   elevation=Number($('tilt').value)
   project()
+  restoreFocus()
 }
 export function showEncounter(draft){encounter=draft;draw()}
 export function render(next,isUpper,info){
@@ -140,7 +167,7 @@ function magnify(factor,u=0,v=0){
   zoom=next
   draw()
 }
-$('fit').onclick=fit
+$('fit').onclick=()=>meta?.inspect('',true)
 $('in').onclick=()=>magnify(1.4)
 $('out').onclick=()=>magnify(1/1.4)
 canvas.onwheel=e=>{
@@ -158,7 +185,9 @@ canvas.onclick=e=>{
   if(marker){marker.action();return}
   const [a,b]=board.ground((e.offsetX-canvas.clientWidth/2-panX)/unit()+board.width/2,(e.offsetY-canvas.clientHeight/2-panY)/unit()+board.height/2)
   const place=meta.buildings.find(({footprint:f})=>a>=f.origin.a&&a<f.origin.a+f.width&&b>=f.origin.b&&b<f.origin.b+f.height)
-  if(place)meta.enter(place.id)
+  if(place)return meta.enter(place.id)
+  const room=roomAt(a,b)
+  if(room)meta.inspect(room.id,true)
 }
 canvas.onlostpointercapture=()=>{drag=null}
 canvas.onpointerleave=()=>{$('cell').value=''}
@@ -167,7 +196,7 @@ canvas.onpointermove=e=>{
   if(drag){panX=e.clientX-drag[0];panY=e.clientY-drag[1];draw()}
   const [a,b]=board.ground((e.offsetX-canvas.clientWidth/2-panX)/unit()+board.width/2,(e.offsetY-canvas.clientHeight/2-panY)/unit()+board.height/2)
   const kind=board.at(a,b)
-  $('cell').value=kind<0?'':(relief?'Ground · ':'')+a+', '+b+' · '+EBgsCellKind[kind]
+  $('cell').value=kind<0?'':(relief?'Ground · ':'')+a+', '+b+' · '+(roomAt(a,b)?.purpose??EBgsCellKind[kind])
 }
 canvas.onkeydown=e=>{
   if(['+','=','-'].includes(e.key))magnify(e.key==='-'?1/1.4:1.4)
@@ -179,4 +208,4 @@ canvas.onkeydown=e=>{
     draw()
   }
 }
-new ResizeObserver(fit).observe(canvas)
+new ResizeObserver(()=>{if(board)restoreFocus()}).observe(canvas)
