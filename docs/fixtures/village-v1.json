@@ -1,0 +1,49 @@
+{
+  "abiVersion": 1,
+  "solverVersion": 1,
+  "profile": 4,
+  "grid": 1,
+  "seed": 73,
+  "width": 42,
+  "height": 36,
+  "workLimit": 400000,
+  "rooms": [],
+  "connections": [],
+  "blocked": [],
+  "village": {
+    "arrival": {
+      "a": 2,
+      "b": 17
+    },
+    "terminals": [
+      {
+        "a": 38,
+        "b": 17
+      },
+      {
+        "a": 33,
+        "b": 3
+      },
+      {
+        "a": 33,
+        "b": 32
+      }
+    ],
+    "plots": [
+      {
+        "id": 1,
+        "kind": 1,
+        "width": 5,
+        "height": 6
+      },
+      {
+        "id": 2,
+        "kind": 2,
+        "width": 5,
+        "height": 6
+      }
+    ],
+    "riverWidth": 2,
+    "bridgeBudget": 2
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "abiVersion": 1,
+  "solverVersion": 1,
+  "profile": 3,
+  "grid": 1,
+  "seed": 41,
+  "width": 32,
+  "height": 32,
+  "workLimit": 400000,
+  "rooms": [],
+  "connections": [],
+  "blocked": [],
+  "dwelling": {
+    "footprint": { "origin": { "a": 3, "b": 2 }, "width": 22, "height": 26 },
+    "entryEdge": 0,
+    "stairLandings": [{ "a": 14, "b": 22 }],
+    "floors": [
+      { "id": 0, "rooms": [
+         { "id": 101, "role": 1, "width": 5, "height": 5, "position": { "a": 8, "b": 4 } },
+         { "id": 102, "role": 2, "width": 7, "height": 8 }
+      ] },
+      { "id": 1, "rooms": [
+         { "id": 201, "role": 3, "width": 8, "height": 7 },
+         { "id": 202, "role": 4, "width": 5, "height": 4 }
+      ] }
+    ]
+  }
+}

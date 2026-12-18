@@ -1,0 +1,21 @@
+{
+  "abiVersion": 1,
+  "solverVersion": 1,
+  "profile": 6,
+  "grid": 1,
+  "seed": 2024,
+  "width": 64,
+  "height": 48,
+  "workLimit": 450000,
+  "rooms": [],
+  "connections": [],
+  "blocked": [],
+  "realm": {
+    "siteCount": 3,
+    "waterLevel": 31,
+    "alternateRoutes": 1,
+    "wildSite": 3,
+    "regionA": 0,
+    "regionB": 0
+  }
+}

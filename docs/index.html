@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Battlegrounds · OpenRollClient</title>
+<link rel="stylesheet" href="style.css">
+<header><div><a href="https://github.com/OpenRollClient" class="brand"><img src="https://avatars.githubusercontent.com/u/294596048?v=4" alt="" width="36" height="36">OpenRollClient</a><nav><a href="#examples">Examples</a><a href="https://github.com/OpenRollClient/orc-bgs-wasm">GitHub ↗</a></nav></div></header>
+<main>
+<div class="intro"><div><small>BGS &nbsp; / &nbsp; WEBASSEMBLY &nbsp; 0.1.0</small><h1>Battlegrounds</h1></div><p>Generate a board in your browser. Save its request to rebuild it anywhere.</p></div>
+<section class="studio">
+<form id="controls">
+<div class="row"><h2>Board settings</h2><button type="button" id="reset" class="link">Reset</button></div>
+<label>Board type<select id="profile"><option>Realm</option><option>City</option><option>Village</option><option>Dwelling</option><option>Dungeon</option></select></label>
+<label for="seed">Seed</label><div class="row"><input id="seed" inputmode="numeric" type="number" required min="0" max="4294967295" step="1"><button type="button" id="random" title="Generate a random seed and board">Shuffle</button></div>
+<details id="options" open><summary>Profile settings</summary><div id="fields"></div></details>
+<details><summary>Solver settings</summary><label>Work limit<input id="work" type="number" required min="1" max="1500000"></label><p>Maximum units of solver work. Try the preset budget if generation stops early.</p></details>
+<button class="primary" id="generate">Generate board</button>
+<div role="status" id="status">Loading generator…</div>
+</form>
+<article>
+<div class="bar"><h2 id="title">Map preview</h2><div class="row tools"><select id="floor" aria-label="Floor" hidden><option>Ground</option><option>Upper</option></select><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div></div>
+<div id="view"><canvas id="map" tabindex="0" aria-label="Generated board. Use arrow keys to pan and plus or minus to zoom."></canvas><output id="cell"></output></div>
+<div id="legend"></div><div id="sites"></div>
+<div class="foot"><span id="stats"></span><span>Drag to pan · Scroll to zoom</span></div>
+</article>
+</section>
+<section class="request"><div class="bar"><h2>Request JSON</h2><div class="row"><button id="copy">Copy</button><a id="download" class="button">Download</a></div></div>
+<details><summary id="caption">Last generated board</summary><pre id="json"></pre></details></section>
+<section id="examples"><small>DEVELOPER GUIDE</small><h2>Rebuild the board</h2>
+<p>Download the request above as <code>request.json</code>. The same complete request and solver version reproduce the layout. Zero is a valid seed. A seed alone does not capture dimensions, room positions or other constraints.</p>
+<p>In City, choose a district to see individual blocks move with the seed. Overview shows the shared street plan. In Dwelling, switch floors above the map. In Village, give the bridge enough cells to span the river.</p><h3>Node.js · 22.17+</h3><p>Save <a href="generate.mjs" download>generate.mjs</a> beside the request, then run</p><pre>npm install @openrollclient/bgs@0.1.0
+node generate.mjs request.json</pre>
+<h3>Browser · ES modules</h3><p>Save this HTML beside the request in a copy of <a href="https://github.com/OpenRollClient/orc-bgs-wasm/tree/main/docs">docs</a>. Serve the folder over HTTP. The <a href="worker.js">playground worker</a> runs the same solver off the main thread.</p>
+<pre>&lt;script type="module"&gt;
+import { initializeBgs } from './bgs/index.js'
+const bytes = await fetch('./bgs/kernel.wasm').then(r =&gt; r.arrayBuffer())
+const engine = await initializeBgs(bytes)
+if (!engine.ok) throw Error(engine.error.message)
+const request = await fetch('./request.json').then(r =&gt; r.json())
+const result = engine.kernel.generate(request)
+if (!result.ok) throw Error(result.error.message)
+document.body.append(result.layout.width + ' × ' + result.layout.height)
+console.log(result.layout.cells)
+&lt;/script&gt;</pre>
+<p>Cells are row-major. Read column <code>a</code>, row <code>b</code> at <code>b * width + a</code>. The preview adds symbols for readability. They do not change the generated cells.</p>
+</section>
+<footer><a href="https://github.com/OpenRollClient/bgs">JavaScript wrapper ↗</a><a href="bgs/THIRD-PARTY-NOTICES.txt">Third-party notices</a></footer>
+</main>
+<script type="module" src="app.js"></script>
+</html>

@@ -1,5 +1,30 @@
 # @openrollclient/bgs-wasm
 
+[**Open the interactive board generator**](https://openrollclient.github.io/orc-bgs-wasm/) · [JavaScript wrapper](https://github.com/OpenRollClient/bgs) · [Browser and Node examples](https://openrollclient.github.io/orc-bgs-wasm/#examples)
+
+Choose a board, enter an integer seed from 0 through 4294967295, then select **Generate board**. **Shuffle** picks a new seed and generates immediately. **Reset** restores the current profile. Everything runs in a browser worker using the published 0.1.0 wrapper and kernel.
+
+| Board | Try this |
+| --- | --- |
+| Realm | Change the water level, site count or regional coordinates. Follow the numbered sites. |
+| City | Compare two seeds in District 1. Switch to Overview to inspect the shared street plan. |
+| Village | Widen the river and raise the bridge budget to span it. |
+| Dwelling | Change the entrance edge and compare stair locations on both floors. |
+| Dungeon | Resize room 20 or change the extent of the six-room map. |
+
+Drag to pan, scroll to zoom and select **Fit** to recenter. The keyboard also supports arrows and +/− while the map has focus. Download the last successful request to reproduce the board with the same solver version. If a layout fails, try a larger work limit or adjust the constraints. The previous preview remains available.
+
+## Reproduce a board in Node.js
+
+Save [generate.mjs](docs/generate.mjs) beside your downloaded request. With Node.js 22.17 or newer, run
+
+```sh
+npm install @openrollclient/bgs@0.1.0
+node generate.mjs request.json > layout.json
+```
+
+For a local browser preview, serve the [docs](docs) directory over HTTP. Run `node --test playground.test.mjs` from this repository to check the bundled examples.
+
 Deterministic OpenRollClient board generation kernel (WebAssembly ABI 1). Version 0.1.0.
 
 Download the [release](https://github.com/OpenRollClient/orc-bgs-wasm/releases/tag/v0.1.0) and install the tarball with `npm install ./openrollclient-bgs-wasm-0.1.0.tgz`.

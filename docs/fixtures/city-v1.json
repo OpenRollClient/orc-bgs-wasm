@@ -1,0 +1,21 @@
+{
+  "abiVersion": 1,
+  "solverVersion": 1,
+  "profile": 5,
+  "grid": 1,
+  "seed": 127,
+  "width": 44,
+  "height": 30,
+  "workLimit": 250000,
+  "rooms": [],
+  "connections": [],
+  "blocked": [],
+  "city": {
+    "districtCount": 2,
+    "districtWidth": 26,
+    "districtHeight": 24,
+    "arterialCount": 2,
+    "blockCount": 5,
+    "gateRow": 11
+  }
+}

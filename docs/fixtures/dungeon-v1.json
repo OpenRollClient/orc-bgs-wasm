@@ -1,0 +1,28 @@
+{
+  "abiVersion": 1,
+  "solverVersion": 1,
+  "profile": 1,
+  "grid": 1,
+  "seed": 0,
+  "width": 64,
+  "height": 64,
+  "workLimit": 1500000,
+  "rooms": [
+    { "id": 10, "role": 1, "width": 5, "height": 5, "position": { "a": 8, "b": 8 } },
+    { "id": 20, "role": 0, "width": 5, "height": 5 },
+    { "id": 30, "role": 0, "width": 5, "height": 6 },
+    { "id": 40, "role": 0, "width": 5, "height": 5 },
+    { "id": 50, "role": 2, "width": 6, "height": 5 },
+    { "id": 60, "role": 0, "width": 5, "height": 5 }
+  ],
+  "connections": [
+    { "id": 1, "from": 10, "to": 20 },
+    { "id": 2, "from": 20, "to": 30 },
+    { "id": 3, "from": 30, "to": 40 },
+    { "id": 4, "from": 10, "to": 40 },
+    { "id": 5, "from": 20, "to": 50 },
+    { "id": 6, "from": 40, "to": 60 }
+  ],
+  "blocked": [{ "a": 7, "b": 6 }, { "a": 8, "b": 6 }, { "a": 9, "b": 6 }],
+  "entrance": { "room": 10, "cell": { "a": 9, "b": 9 } }
+}
