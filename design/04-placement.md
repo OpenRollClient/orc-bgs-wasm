@@ -1,6 +1,6 @@
 # Generating a place for another generator
 
-A treasury can exist long before anyone decides who guards it. Generate the place once, reserve the needed positions, then let each game system interpret them. Run [the example](../docs/place-example.mjs) from a checkout with `node docs/place-example.mjs`. It asks for two guards, keeps any excess in reserve and assigns a separate treasure position.
+A treasury can exist long before anyone decides who guards it. Generate the place once, reserve the needed positions, then let each game system interpret them. Run [the example](../docs/place-example.mjs) from a checkout with `bun run docs/place-example.mjs`. It asks for two guards, keeps any excess in reserve and assigns a separate treasure position.
 
 ## What the caller controls
 

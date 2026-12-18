@@ -1,13 +1,12 @@
-// Run with node docs/place-example.mjs from the repository root.
-import {readFileSync} from 'node:fs'
+// Run with bun run docs/place-example.mjs from the repository root.
 import {initializeBgs} from './bgs/index.js'
 import {initialize,requestFor,describe} from './adventure.js'
 import {position} from './places.js'
 
-const read=path=>readFileSync(new URL(path,import.meta.url))
-const engine=await initializeBgs(read('./bgs/kernel.wasm'))
+const read=path=>Bun.file(new URL(path,import.meta.url))
+const engine=await initializeBgs(await read('./bgs/kernel.wasm').arrayBuffer())
 if(!engine.ok)throw Error(engine.error.message)
-const form=initialize(JSON.parse(read('./fixtures/dungeon-v1.json')),'Dungeon')
+const form=initialize(await read('./fixtures/dungeon-v1.json').json(),'Dungeon')
 form.seed=0
 const request=requestFor(form,'Dungeon')
 const result=engine.kernel.generate(request)

@@ -62,10 +62,10 @@ Use the following **campaign acceptance rules** before promising travel. The [ex
 
 ## Run the playtests
 
-From a checkout with Node.js 22.17 or newer, run the bundled WASM checks.
+From a checkout with Bun, run the bundled WASM checks.
 
 ```sh
-node --test layouts.test.mjs playground.test.mjs
+bun test layouts.test.mjs playground.test.mjs
 ```
 
 The spatial tests use 101 seeds per default Dungeon, Cave and Village, including zero and 4294967295. They check actual reachability, loop count, branches, walkable coverage above 20% for the default Dungeon, connections of at most nine cells, village frontages, control extremes, refusal and replay. For these examples, load [the versioned fixtures](../docs/fixtures/). For Village and Dungeon use `prepare(defaults({ ...fixture, seed }))`. For Cave use `prepare(defaults({ ...fixture, seed, profile: 2, flooding: 20 }))` with the Dungeon fixture. The tests also replay the same Dungeon plan under flooding to isolate the effect of the terrain. Across the 202 default Dungeon and Cave plans, require more than 100 distinct connection lists and a junction at least twice the area of a smaller terminal chamber on each map. These counts measure variety in the sample. They cannot guarantee different tactics for every pair of seeds. City and Realm use their raw fixtures with the specified view. Coordinates are zero-based, measured from the top left.

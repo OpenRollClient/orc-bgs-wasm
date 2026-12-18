@@ -12,15 +12,14 @@ A flood has cut the village off from its apothecary. Two night watch volunteers 
 
 > A linen strip tied to the door is wet to the knot. Beyond it, two parallel scratches run across the dust. Somewhere ahead, a voice asks, “Who gets the first bottle?”
 
-**GM setup.** Use the raw [six-room Dungeon fixture](../docs/fixtures/dungeon-v1.json) at board seed `0`. The playground's configurable room plan can produce a different map. To reproduce this particular draft, run the following as an ES module from the repository root with Node.js.
+**GM setup.** Use the raw [six-room Dungeon fixture](../docs/fixtures/dungeon-v1.json) at board seed `0`. The playground's configurable room plan can produce a different map. To reproduce this particular draft, run the following as an ES module from the repository root with Bun.
 
 ```js
-import { readFileSync } from 'node:fs'
 import { initializeBgs } from './docs/bgs/index.js'
 import { describe, stage } from './docs/adventure.js'
 
-const request = JSON.parse(readFileSync('docs/fixtures/dungeon-v1.json', 'utf8'))
-const loaded = await initializeBgs(readFileSync('kernel.wasm'))
+const request = await Bun.file('docs/fixtures/dungeon-v1.json').json()
+const loaded = await initializeBgs(await Bun.file('kernel.wasm').arrayBuffer())
 if (!loaded.ok) throw Error(JSON.stringify(loaded.error))
 const result = loaded.kernel.generate(request)
 if (!result.ok) throw Error(JSON.stringify(result.error))

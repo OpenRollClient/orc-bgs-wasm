@@ -43,4 +43,4 @@
 
 **Before expanding the catalogue**, test a flooded cave, a staffed inn and a defended gate with unfamiliar players. Record the first wrong turn, the clue they acted on and whether a different route changed the outcome. Rework any location where the GM has to invent a missing connection. The chapters give specific acceptance checks and examples for each step.
 
-Run `node --test playground.test.mjs layouts.test.mjs adventure.test.mjs` from the repository root for the reproducible checks. Human playtests and campaign integration remain separate milestones.
+Run `bun test playground.test.mjs layouts.test.mjs adventure.test.mjs` from the repository root for the reproducible checks. Human playtests and campaign integration remain separate milestones.
