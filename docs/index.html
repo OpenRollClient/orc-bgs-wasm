@@ -4,28 +4,52 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Battlegrounds · OpenRollClient</title>
 <link rel="stylesheet" href="style.css">
-<header><div><a href="https://github.com/OpenRollClient" class="brand"><img src="https://avatars.githubusercontent.com/u/294596048?v=4" alt="" width="36" height="36">OpenRollClient</a><nav><a href="#examples">Examples</a><a href="https://github.com/OpenRollClient/orc-bgs-wasm">GitHub ↗</a></nav></div></header>
+<header><div><a href="https://github.com/OpenRollClient" class="brand"><img src="https://avatars.githubusercontent.com/u/294596048?v=4" alt="" width="36" height="36">OpenRollClient</a><nav><a href="#design">Design</a><a href="#examples">Examples</a><a href="https://github.com/OpenRollClient/orc-bgs-wasm">GitHub ↗</a></nav></div></header>
 <main>
-<div class="intro"><div><small>BGS &nbsp; / &nbsp; WEBASSEMBLY &nbsp; 0.1.0</small><h1>Battlegrounds</h1></div><p>Generate a board in your browser. Save its request to rebuild it anywhere.</p></div>
+<div class="intro"><div><small>BGS &nbsp; / &nbsp; WEBASSEMBLY &nbsp; 0.1.0</small><h1>Battlegrounds</h1></div><p>Explore connected rooms and streets in 2D or 3D. Stage a scene and take it to your table.</p></div>
 <section class="studio">
 <form id="controls">
 <div class="row"><h2>Board settings</h2><button type="button" id="reset" class="link">Reset</button></div>
-<label>Board type<select id="profile"><option>Realm</option><option>City</option><option>Village</option><option>Dwelling</option><option>Dungeon</option></select></label>
+<label>Board type<select id="profile"><option>Village</option><option>Dungeon</option><option>Cave</option><option>Dwelling</option><option>Room</option><option>City</option><option>Realm</option></select></label>
 <label for="seed">Seed</label><div class="row"><input id="seed" inputmode="numeric" type="number" required min="0" max="4294967295" step="1"><button type="button" id="random" title="Generate a random seed and board">Shuffle</button></div>
 <details id="options" open><summary>Profile settings</summary><div id="fields"></div></details>
+<details><summary>Architecture</summary><div id="finishes"></div><p>Choose interior finishes. Ceilings are recorded in the plan and cut away for play.</p></details>
 <details><summary>Solver settings</summary><label>Work limit<input id="work" type="number" required min="1" max="1500000"></label><p>Maximum units of solver work. Try the preset budget if generation stops early.</p></details>
 <button class="primary" id="generate">Generate board</button>
 <div role="status" id="status">Loading generator…</div>
 </form>
 <article>
-<div class="bar"><h2 id="title">Map preview</h2><div class="row tools"><select id="floor" aria-label="Floor" hidden><option>Ground</option><option>Upper</option></select><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div></div>
-<div id="view"><canvas id="map" tabindex="0" aria-label="Generated board. Use arrow keys to pan and plus or minus to zoom."></canvas><output id="cell"></output></div>
-<div id="legend"></div><div id="sites"></div>
+<div class="bar"><h2 id="title">Map preview</h2><div class="row modes"><button id="flat" aria-pressed="true">2D plan</button><button id="relief" aria-pressed="false">3D model</button></div>
+<div class="row tools"><select id="floor" aria-label="Floor" hidden><option>Ground</option><option>Upper</option></select><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div></div>
+<div class="trail"><label id="places">Location<select id="place"></select></label><button id="back" hidden>Return outside</button><label class="switch"><input id="labels" type="checkbox" checked> Labels</label></div>
+<div id="view"><div id="camera" hidden><button id="left" aria-label="Rotate left">↶</button><select id="tilt" aria-label="View angle"><option value="30">Low</option><option value="42" selected>Isometric</option><option value="62">High</option></select><button id="right" aria-label="Rotate right">↷</button></div><canvas id="map" tabindex="0" aria-label="Generated board. Use arrow keys to pan and plus or minus to zoom."></canvas><output id="cell"></output></div>
+<div id="route"></div><div id="legend"></div><div id="sites"></div>
 <div class="foot"><span id="stats"></span><span>Drag to pan · Scroll to zoom</span></div>
 </article>
 </section>
+<section class="request" id="director">
+<div class="bar"><h2>Encounter workshop</h2><div class="row"><button hidden id="clear">Clear</button><button id="stage">Stage encounter</button></div></div>
+<div id="party">
+<label>Scene<select id="event"><option>Ambush</option><option>Rescue</option><option>Parley</option></select></label>
+<label>Creature slug<input id="slug" list="creatures" value="goblin" required maxlength="56" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label>
+<datalist id="creatures"><option value="goblin"><option value="wolf"><option value="hobgoblin"><option value="goblin-archer"></datalist>
+<label>Creatures<input id="count" type="number" min="0" max="6" required value="3"></label>
+<label>Traps<input id="traps" type="number" min="0" max="4" required value="1"></label>
+<label>Encounter seed<input id="roll" type="number" min="0" max="4294967295" required value="1"></label>
+<button id="reroll">Reroll scene</button>
+</div>
+<div id="brief" aria-live="polite">Create a GM draft on the current floor. Changing the encounter seed keeps the map intact.</div>
+</section>
+<section class="request">
+<div class="bar"><h2>Location plan</h2><a id="bundle" class="button">Download adventure</a></div>
+<div id="plan"></div>
+</section>
 <section class="request"><div class="bar"><h2>Request JSON</h2><div class="row"><button id="copy">Copy</button><a id="download" class="button">Download</a></div></div>
 <details><summary id="caption">Last generated board</summary><pre id="json"></pre></details></section>
+<section id="design"><small>FIELD GUIDE</small><h2>Design a place worth exploring</h2>
+<p>Choose a village building on the map or in Location. Follow its doors to a floor plan, change floors at a staircase and return to the street. Turn on 3D and use ↶ and ↷ or Q and E to inspect the scene.</p>
+<p>Use <strong>Download adventure</strong> for the complete draft including interiors, finishes, connections and staged encounters. <strong>Request JSON</strong> is the exact solver input for the selected location. A standalone room uses the dungeon solver with a single chamber. Roofs and wall heights are illustrative.</p>
+<a href="https://github.com/OpenRollClient/orc-bgs-wasm/tree/main/design">Read the game design guide ↗</a></section>
 <section id="examples"><small>DEVELOPER GUIDE</small><h2>Rebuild the board</h2>
 <p>Download the request above as <code>request.json</code>. The same complete request and solver version reproduce the layout. Zero is a valid seed. A seed alone does not capture dimensions, room positions or other constraints.</p>
 <p>In City, choose a district to see individual blocks move with the seed. Overview shows the shared street plan. In Dwelling, switch floors above the map. In Village, give the bridge enough cells to span the river.</p><h3>Node.js · 22.17+</h3><p>Save <a href="generate.mjs" download>generate.mjs</a> beside the request, then run</p><pre>npm install @openrollclient/bgs@0.1.0

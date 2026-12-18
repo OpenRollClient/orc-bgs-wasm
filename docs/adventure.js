@@ -1,0 +1,204 @@
+import { defaults, prepare, settings } from './layouts.js'
+
+export const programs = {
+  Cottage: ['Hearth','Pantry','Bedchamber','Loft'],
+  Inn: ['Common room','Kitchen','Taproom','Larder','Guest room','Guest room','Washroom','Suite'],
+  Smithy: ['Forge','Quench room','Stockroom','Counter','Apprentice bunk','Master’s room'],
+  Shrine: ['Sanctuary','Vestry','Offering hall','Library','Reliquary','Meditation room'],
+  Guardhouse: ['Watch room','Armory','Holding cell','Mess','Bunks','Officers’ quarters'],
+  Apothecary: ['Dispensary','Stillroom','Herb store','Clinic','Study','Drying room'],
+  Guildhall: ['Reception','Council room','Vault','Records','Dining room','Archive','Meeting room','Study'],
+  Tower: ['Entry hall','Laboratory','Library','Gallery','Observatory','Study']
+}
+const kinds=Object.keys(programs)
+const functions=['Hall','Kitchen','Bedchamber','Vault','Guard post','Library','Sanctuary','Laboratory','Prison','Crypt']
+export const materials={
+  walls:['Masonry','Oak frame','Basalt','Sandstone','Ice'],
+  floor:['Flagstone','Oak boards','Slate','Sand','Marble'],
+  ceiling:['Barrel vault','Exposed beams','Rock canopy','Flat plaster','Open sky'],
+}
+const finishes=Object.entries(materials).map(([key,list])=>[key[0].toUpperCase()+key.slice(1),'finish.'+key,['Automatic',...list]])
+export const options={
+  ...settings,
+  Cave:[...settings.Dungeon,['Flooding %','flooding',0,65]],
+  Dwelling:[['Building use','params.type',kinds],['Floors','params.levels',2,3],['Entrance','dwelling.entryEdge',['North','South']],['Room pairs per floor','params.pairs',1,3]],
+  Room:[['Purpose','params.purpose',functions],['Width','params.width',5,18],['Depth','params.depth',5,18],['Exit side','params.exit',['North','East','South']]],
+}
+export const finishControls=finishes
+export function initialize(raw,name){
+  const data=defaults(structuredClone(raw))
+  if(name==='Room')data.params={purpose:0,width:10,depth:8,exit:1}
+  if(name==='Dwelling')data.params={type:1,levels:2,pairs:2}
+  if(name==='Cave')data.flooding=20
+  if(data.city)data.city.district=1
+  data.finish={walls:0,floor:0,ceiling:0}
+  return data
+}
+function mix(seed,id){
+  let x=(seed ^ Math.imul(id+1,0x9e3779b1))>>>0
+  x=Math.imul(x^(x>>>16),0x7feb352d)
+  x=Math.imul(x^(x>>>15),0x846ca68b)
+  return (x^(x>>>16))>>>0
+}
+function building(template,seed,type,levels,pairs,edge){
+  const result=structuredClone(template)
+  result.seed=seed
+  const dwelling=result.dwelling
+  dwelling.entryEdge=edge
+  dwelling.stairLandings=[{a:14,b:22},{a:14,b:5}].slice(0,levels-1)
+  dwelling.floors=Array.from({length:levels},(_,id)=>{
+    const rooms=[]
+    const number=pairs || Math.max(1,Math.min(3,Math.ceil((programs[type].length-2*id)/(2*(levels-id)))))
+    const pitch=Math.floor(24/number)
+    for(let i=0;i<number*2;i++){
+      const salt=mix(seed,1000*kinds.indexOf(type)+100*id+i+1)
+      const width=5+salt%4
+      const height=Math.min(10,pitch-2)-((salt>>>5)%2)
+      const b=4+Math.floor(i/2)*pitch+((salt>>>7)%2)
+      rooms.push({id:100*(id+1)+i+1,role:i+1,width,height,position:{a:i%2?16:13-width,b}})
+    }
+    return {id,rooms}
+  })
+  return result
+}
+export function requestFor(input,name){
+  const {finish, ...raw}=structuredClone(input)
+  const {params,...base}=raw
+  if(name==='Dwelling')return building(base,raw.seed,kinds[params.type],params.levels,params.pairs,base.dwelling.entryEdge)
+  if(name==='Room'){
+    const {width,depth:height}=params
+    return {...base,width:width+4,height:height+4,rooms:[{id:1,role:1,width,height,position:{a:2,b:2}}],
+      blocked:[],connections:[],entrance:{room:1,cell:{a:2,b:2+Math.floor(height/2)}}}
+  }
+  const prepared=prepare(raw)
+  if(name==='Cave')prepared.profile=2
+  return prepared
+}
+function style(choice,type){
+  const def=type==='Cave'?[2,2,2]:['Cottage','Inn','Apothecary'].includes(type)?[1,1,1]:type==='Smithy'?[0,2,1]:type==='Shrine'?[3,4,0]:[0,0,0]
+  return Object.fromEntries(Object.entries(materials).map(([key,list],i)=>[key,list[choice[key]?choice[key]-1:def[i]]]))
+}
+export function sitesFor(layout,seed,template){
+  const items=layout.village?.plots || layout.city?.blocks || []
+  return items.map(item=>{
+    const {id,footprint,door,approach,frontage}=item
+    const local=item.interiorSeed??mix(seed,layout.city.district*1000+id)
+    const choices=layout.city?kinds:item.kind===2?['Smithy','Apothecary']:['Inn','Cottage','Shrine','Guardhouse','Guildhall']
+    const type=choices[local%choices.length]
+    const levels=type==='Tower'?3:2
+    const edge=(approach??frontage).b<footprint.origin.b?0:1
+    return {id:(layout.city?'district-'+layout.city.district+'-':'')+'building-'+id,number:id,type,footprint,door,returnCell:approach??frontage,
+      exteriorFacing:item.facing,interiorEdge:edge,
+      request:building(template,local,type,levels,0,edge)}
+  })
+}
+function roomExit(r,side){
+  const a=r.position.a,b=r.position.b
+  return side===1?{a:a+r.width-1,b:b+Math.floor(r.height/2)}:
+    {a:a+Math.floor(r.width/2),b:side===0?b:b+r.height-1}
+}
+export function describe(layout,request,type,form,id='origin'){
+  const floors=[layout,...(layout.dwelling?.upperFloors??[])]
+  const finish=style(form.finish,type)
+  const stairs=layout.dwelling?.stairs??[]
+  let index=0
+  const levels=floors.map((f,i)=>{
+    const doors=[]
+    const rooms=f.rooms.filter(r=>r.id!==4294967295).map(r=>{
+      let purpose=programs[type]?.[index]??(programs[type]?'Storage':functions[mix(request.seed,r.id)%functions.length])
+      if(type==='Cave')purpose=['Grotto','Fossil bed','Crystal pocket','Dripstone gallery','Bat roost'][mix(request.seed,r.id)%5]
+      if(type==='Room')purpose=functions[form.params.purpose]
+      else if(!programs[type]&&r.role===1)purpose='Entrance'
+      else if(!programs[type]&&r.role===2)purpose='Objective'
+      index++
+      return {...r,purpose}
+    })
+    for(const path of f.connections){
+      const leaves=path.path.filter(p=>f.cells[p.b*layout.width+p.a]===3)
+      doors.push({id:path.id,from:path.from===4294967295?'hall':path.from,to:path.to,doors:leaves,path:path.path})
+    }
+    const entry=i===0?layout.entrance.cell:stairs.find(s=>s.upperFloor===i).landing
+    const exits=[]
+    if(i===0)exits.push({kind:id==='origin'?'entry':'street',cell:entry})
+    if(type==='Room')exits.push({kind:'exit',cell:roomExit(rooms[0],form.params.exit)})
+    if(layout.city?.district===0)exits.push({kind:'gate',cell:layout.city.gate.overview})
+    for(const stair of stairs){
+      if([stair.lowerFloor,stair.upperFloor].includes(i))
+        exits.push({kind:'stairs',cell:stair.landing,toFloor:i===stair.lowerFloor?stair.upperFloor:stair.lowerFloor})
+    }
+    return {floor:i,entry,rooms,doors,exits}
+  })
+  return {id,type,request,finish,levels}
+}
+export const useFor=(name,form)=>name==='Dwelling'?kinds[form.params.type]:name
+
+// Encounter drafts use a separate random stream. Reserve shortest access routes
+// before selecting any occupied or hazardous square.
+export function stage(layout,level,seed,{count,traps,creature,scene}){
+  const {width:w,height:h}=layout
+  const cells=level.floor?layout.dwelling.upperFloors[level.floor-1].cells:layout.cells
+  const key=p=>p.b*w+p.a
+  const point=i=>({a:i%w,b:Math.floor(i/w)})
+  const neighbors=i=>[i%w?i-1:-1,i%w<w-1?i+1:-1,i-w,i+w].filter(j=>j>=0&&j<w*h)
+  const start=key(level.entry)
+  const prev=new Map([[start,-1]]),dist=new Map([[start,0]]),queue=[start]
+  for(const i of queue){
+    for(const next of neighbors(i)){
+      if(prev.has(next)||![1,2,3,6,7,9].includes(cells[next]))continue
+      prev.set(next,i)
+      dist.set(next,dist.get(i)+1)
+      queue.push(next)
+    }
+  }
+  const safe=new Set()
+  function protect(i){
+    while(prev.has(i)&&!safe.has(i)){safe.add(i);i=prev.get(i)}
+  }
+  for(const e of level.exits){
+    protect(key(e.cell))
+    for(const adjacent of neighbors(key(e.cell)))if(prev.has(adjacent))protect(adjacent)
+  }
+  for(const i of queue)if(cells[i]===3||cells[i]===6)protect(i)
+  for(const room of level.rooms){
+    const center=key({a:room.position.a+Math.floor(room.width/2),b:room.position.b+Math.floor(room.height/2)})
+    if(prev.has(center))protect(center)
+  }
+  for(const p of layout.realm?.sites??[])protect(key(p.cell))
+  for(const p of layout.city?.district===0?layout.city.districts:[])protect(key(p.marker))
+  for(const p of layout.village?.plots??[])protect(key(p.approach))
+  for(const p of layout.city?.blocks??[])protect(key(p.frontage))
+  for(const p of layout.village?.terminals??[])protect(key(p))
+  const candidates=queue.filter(i=>dist.get(i)>=4 && [1,9].includes(cells[i]) && !safe.has(i) &&
+    neighbors(i).every(j=>![3,6].includes(cells[j])))
+  candidates.sort((a,b)=>mix(seed,a)-mix(seed,b))
+  const chosen=new Set()
+  const origin=candidates[0]
+  const adjacent=i=>Math.abs(i%w-origin%w)+Math.abs(Math.floor(i/w)-Math.floor(origin/w))
+  const group=candidates.filter(i=>adjacent(i)<=5)
+  const spawns=group.slice(0,count).map((i,j)=>{
+    chosen.add(i)
+    return {id:'spawn-'+(j+1),anchorId:'',cell:point(i),creatureSlug:creature,count:1,flags:2048,brain:'',type:'',facing:0}
+  })
+  const hazards=[]
+  for(const i of candidates){
+    if(hazards.length>=traps)break
+    if(chosen.has(i)||neighbors(i).some(j=>chosen.has(j)))continue
+    const clue=neighbors(i).find(j=>prev.has(j)&&!chosen.has(j)&&dist.get(j)<dist.get(i))
+    if(clue===undefined)continue
+    chosen.add(i); chosen.add(clue)
+    const outside=cells[i]===9
+    hazards.push({id:'trap-'+(hazards.length+1),cell:point(i),clueCell:point(clue),
+      clue:outside?'Bent stems and a taut cord':'Scratches around a raised tile',
+      trigger:outside?'Snare line pulled':'Weight on the plate',
+      effect:outside?'A net holds the traveller':'A bell alerts the watch',
+      counter:outside?'Cut the cord or walk around it':'Wedge the plate or step around it'})
+  }
+  const plans=[
+    ['Ambush','The lookouts want the route closed.','Cross their sight line','Negotiate passage or slip away','They retreat when isolated.'],
+    ['Rescue','A captive has the key to the next crossing.','Approach the guards','Distract them or offer an exchange','Free the captive and reach the entry.'],
+    ['Parley','Rivals want a guarantee of safe passage.','Signal from a distance','Trade information or agree a truce','They leave once an agreement is struck.']
+  ]
+  const [title,stakes,trigger,alternative,end]=plans[scene]
+  return {title,stakes,trigger,alternative,end,seed,spawns,traps:hazards,
+    requested:{count,traps},shortfall:count-spawns.length+traps-hazards.length}
+}

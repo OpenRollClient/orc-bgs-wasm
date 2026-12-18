@@ -2,17 +2,21 @@
 
 [**Open the interactive board generator**](https://openrollclient.github.io/orc-bgs-wasm/) · [JavaScript wrapper](https://github.com/OpenRollClient/bgs) · [Browser and Node examples](https://openrollclient.github.io/orc-bgs-wasm/#examples)
 
-Choose a board, enter an integer seed from 0 through 4294967295, then select **Generate board**. **Shuffle** picks a new seed and generates immediately. **Reset** restores the current profile. Everything runs in a browser worker using the published 0.1.0 wrapper and kernel.
+Choose a board, enter an integer seed from 0 through 4294967295, then select **Generate board**. **Shuffle** picks a new seed and generates immediately. **Reset** restores the current profile. The published 0.1.0 wrapper and kernel solve each request in a browser worker. The [game design guide](design/README.md) explains how the playground builds requests, links interiors and stages encounters.
 
 | Board | Try this |
 | --- | --- |
 | Realm | Change the water level, site count or regional coordinates. Follow the numbered sites. |
 | City | Compare two seeds in District 1. Switch to Overview to inspect the shared street plan. |
-| Village | Widen the river and raise the bridge budget to span it. |
+| Village | Try seed 1562736246. Open a numbered building, change floors and return to the street. |
 | Dwelling | Change the entrance edge and compare stair locations on both floors. |
-| Dungeon | Resize room 20 or change the extent of the six-room map. |
+| Dungeon | Compare seed 0 with and without extra route loops. |
+| Cave | Increase flooding and check the remaining dry route. |
+| Room | Set the purpose, dimensions, finishes and exit side. |
 
 Drag to pan, scroll to zoom and select **Fit** to recenter. The keyboard also supports arrows and +/− while the map has focus. Download the last successful request to reproduce the board with the same solver version. If a layout fails, try a larger work limit or adjust the constraints. The previous preview remains available.
+
+Switch between 2D and 3D to inspect the same locations. Stage an ambush, rescue or parley on the current floor. Download the adventure plan to keep linked locations and GM drafts before regenerating. The Node example takes the individual solver request only.
 
 ## Reproduce a board in Node.js
 
@@ -102,4 +106,3 @@ Example request
 ```json
 {"abiVersion":1,"solverVersion":1,"profile":1,"grid":1,"seed":0,"width":32,"height":32,"workLimit":1500000,"rooms":[{"id":1,"role":1,"width":5,"height":5,"position":{"a":8,"b":8}},{"id":2,"role":0,"width":5,"height":5}],"connections":[{"id":1,"from":1,"to":2}],"blocked":[],"entrance":{"room":1,"cell":{"a":9,"b":9}}}
 ```
-

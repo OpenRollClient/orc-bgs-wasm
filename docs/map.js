@@ -1,151 +1,181 @@
 import { EBgsCellKind, EBgsRealmSiteKind } from './bgs/index.js'
+import { scene, colors } from './scene.js'
 
-const colors = ['#24253d','#d9af7a','#a98062','#ff8463','#686579','#316d9f','#e49653','#eac584','#bb745b','#729b72','#8c8c9d','#32675c']
-const canvas = document.querySelector('#map')
-const cell = document.querySelector('#cell')
-const ctx = canvas.getContext('2d')
-const atlas = document.createElement('canvas')
-const g = atlas.getContext('2d')
-const size = 24
-let width, height, cells, zoom = 1, x = 0, y = 0, drag
-function scale() {
-  return Math.min((canvas.clientWidth-24)/width,(canvas.clientHeight-24)/height)*zoom
-}
-function draw() {
-  if (!cells) return
-  const w = canvas.clientWidth, h = canvas.clientHeight
-  const dpr = Math.min(devicePixelRatio,3)
-  canvas.width = Math.round(w*dpr)
-  canvas.height = Math.round(h*dpr)
-  const a = width*scale(), b = height*scale()
-  x = Math.max(-a/2,Math.min(x,a/2))
-  y = Math.max(-b/2,Math.min(y,b/2))
-  ctx.setTransform(dpr,0,0,dpr,w/2+x,h/2+y)
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(atlas,-a/2,-b/2,a,b)
-}
-function polygon(points,fill) {
-  g.fillStyle=fill
-  g.beginPath()
-  for(const [u,v] of points) g.lineTo(u,v)
-  g.closePath()
-  g.fill()
-}
-function tile(kind,a,b) {
-  g.setTransform(1,0,0,1,a*size,b*size)
-  g.fillStyle=colors[kind]
-  g.fillRect(0,0,size,size)
-  const noise = ((a*113+b*71+a*b*7)%17)
-  g.fillStyle='rgba(255,255,230,'+noise/220+')'
-  g.fillRect(0,0,size,size)
-  g.lineWidth=1
-  g.strokeStyle='#10162b20'
-  g.strokeRect(.5,.5,23,23)
-  if(kind===10) {
-    polygon([[1,21],[12,2],[23,21]],'#55566b')
-    polygon([[1,21],[12,2],[13,18]],'#bab8c3')
-    polygon([[7,11],[12,2],[17,11],[12,9],[10,12]],'#eeeae1')
-  } else if(kind===11) {
-    g.fillStyle='#163e40'
-    g.fillRect(10,13,4,9)
-    polygon([[2,18],[12,1],[22,18]],'#163e40')
-    polygon([[4,13],[12,1],[18,13]],'#71a886')
-  } else if(kind===5) {
-    g.strokeStyle='#87c8dc88'
-    g.lineWidth=1.6
-    g.beginPath()
-    g.moveTo(3,10+noise%6)
-    g.bezierCurveTo(9,4+noise%6,15,17+noise%6,21,10+noise%6)
-    g.stroke()
-    g.lineWidth=1
-  } else if(kind===9) {
-    g.fillStyle='#a3bc7a'
-    g.fillRect(noise+2,7,3,3)
-    g.fillRect(17-noise,15,3,3)
-  } else if(kind===6 || kind===3) {
-    g.fillStyle='#4b2a32aa'
-    for(let i=4;i<24;i+=7)g.fillRect(i,1,2,22)
+const $ = id => document.getElementById(id)
+const canvas=$('map'), ctx=canvas.getContext('2d')
+let layout, upper, board, pins, zoom=1, panX=0, panY=0, drag
+let angle=30, elevation=42, relief=false
+let frame=0, meta, actions=[], encounter, press
+const unit=()=>Math.min((canvas.clientWidth-24)/board.width,(canvas.clientHeight-24)/board.height)*zoom
+function paint(){
+  if(!board)return
+  const w=canvas.clientWidth,h=canvas.clientHeight,r=Math.min(devicePixelRatio,2)
+  if(canvas.width!==Math.round(w*r)||canvas.height!==Math.round(h*r)){
+    canvas.width=Math.round(w*r)
+    canvas.height=Math.round(h*r)
+  }
+  const k=unit(), a=board.width*k,b=board.height*k
+  panX=Math.min(a/2,Math.max(-a/2,panX))
+  panY=Math.min(b/2,Math.max(-b/2,panY))
+  ctx.setTransform(r,0,0,r,0,0)
+  ctx.clearRect(0,0,w,h)
+  ctx.translate((w-a)/2+panX,(h-b)/2+panY)
+  ctx.imageSmoothingQuality='high'
+  ctx.drawImage(board.image,0,0,a,b)
+  actions=[]
+  const all=[...pins]
+  if(encounter){
+    for(const [i,spawn] of encounter.spawns.entries())all.push({point:spawn.cell,label:'C'+(i+1),ink:'#a83047'})
+    for(const [i,trap] of encounter.traps.entries())all.push({point:trap.cell,label:'T'+(i+1),ink:'#7d441a'})
+  }
+  for(const {point,label,ink,action,z} of all){
+    const [x,y]=board.project(point.a+.5,point.b+.5,z??.18)
+    const radius=Math.max(7,Math.min(14,k*.62))
+    if(action)actions.push({x:x*k+(w-a)/2+panX,y:y*k+(h-b)/2+panY,action})
+    if(!$('labels').checked && !ink) continue
+    ctx.beginPath()
+    ctx.arc(x*k,y*k,radius,0,2*Math.PI)
+    ctx.fillStyle=ink||'#211735'
+    ctx.fill()
+    ctx.lineWidth=1.5
+    ctx.strokeStyle='#ffda8c'
+    ctx.stroke()
+    ctx.fillStyle='#ffedbb'
+    ctx.font='bold '+Math.floor(radius*1.17)+'px system-ui'
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    ctx.fillText(label,x*k,y*k)
   }
 }
-export function render(layout,upper) {
-  width=layout.width
-  height=layout.height
-  cells=upper ? layout.dwelling.upperFloors[0].cells : layout.cells
-  atlas.width=width*size
-  atlas.height=height*size
-  cells.forEach((kind,i)=>tile(kind,i%width,Math.floor(i/width)))
-  const notes=[]
-  function marker(point,label,name) {
-    g.setTransform(1,0,0,1,(point.a+.5)*size,(point.b+.5)*size)
-    const radius=Math.max(18,width*.5)
-    g.beginPath()
-    g.arc(0,0,radius,0,Math.PI*2)
-    g.fillStyle='#221c3e'
-    g.fill()
-    g.strokeStyle='#ffdd92'
-    g.lineWidth=radius*.13
-    g.stroke()
-    g.fillStyle='#ffe7af'
-    g.font='bold '+Math.floor(radius*1.22)+'px system-ui'
-    g.textAlign='center'
-    g.textBaseline='middle'
-    g.fillText(label,0,0)
-    notes.push(label+' · '+name)
-  }
-  if(layout.realm) {
-    for(const site of layout.realm.sites) marker(site.cell,site.id,EBgsRealmSiteKind[site.kind])
-  } else if(layout.city?.district===0) {
-    for(const d of layout.city.districts) marker(d.marker,d.id,'District '+d.id)
-    marker(layout.city.gate.overview,'G','Gate')
-  } else {
-    if(!upper) marker(layout.entrance.cell,'E','Entry')
-    if(layout.dwelling) marker(layout.dwelling.stairs[0].landing,'S','Stairs')
-  }
-  const legend=document.querySelector('#legend')
-  legend.replaceChildren()
-  for(const kind of [...new Set(cells)].sort((a,b)=>a-b)) {
-    const span=document.createElement('span'), chip=document.createElement('i')
-    chip.style.background=colors[kind]
-    span.append(chip,EBgsCellKind[kind])
-    legend.append(span)
-  }
-  document.querySelector('#sites').textContent=notes.join('     /     ')
+function draw(){
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})
+}
+function project(){
+  if(!layout)return
+  board=scene(layout,upper,relief?angle:0,relief?elevation:90,meta.finish)
+  $('cell').value=''
+  draw()
+}
+function fit(){
+  zoom=1
+  panX=panY=0
+  $('cell').value=''
+  draw()
+}
+function view(is3d){
+  relief=is3d
+  $('flat').setAttribute('aria-pressed',String(!relief))
+  $('relief').setAttribute('aria-pressed',String(relief))
+  $('camera').hidden=!relief
+  project()
   fit()
 }
-function fit(){x=y=0;zoom=1;cell.value='';draw()}
-function magnify(factor,u=0,v=0) {
+$('flat').onclick=()=>view(false)
+$('relief').onclick=()=>view(true)
+$('labels').onchange=draw
+function rotate(step){
+  angle=(angle+step+360)%360
+  project()
+}
+$('left').onclick=()=>rotate(-30)
+$('right').onclick=()=>rotate(30)
+$('tilt').onchange=()=>{
+  elevation=Number($('tilt').value)
+  project()
+}
+export function showEncounter(draft){encounter=draft;draw()}
+export function render(next,isUpper,info){
+  meta=info
+  encounter=null
+  layout=next
+  upper=isUpper
+  const level=upper?layout.dwelling.upperFloors[upper-1]:layout
+  pins=[]
+  function pin(point,label,name,action,z){pins.push({point,label,name,action,z})}
+  for(const place of info.buildings){
+    const {origin,width,height}=place.footprint
+    pin({a:origin.a+(width-1)/2,b:origin.b+(height-1)/2},place.number,null,()=>info.enter(place.id),2.25)
+  }
+  if(layout.realm){
+    for(const site of layout.realm.sites)pin(site.cell,site.id,EBgsRealmSiteKind[site.kind])
+  }else if(layout.city?.district===0){
+    for(const d of layout.city.districts)pin(d.marker,d.id,'District '+d.id)
+    pin(layout.city.gate.overview,'G','Gate')
+  }else{
+    if(!upper)pin(layout.entrance.cell,info.outside?'↩':'E',info.outside?'Exit':'Entry',info.outside)
+    if(info.exit)pin(info.exit,'X','Exit')
+    for(const step of info.stairs)pin(step.cell,step.toFloor>upper?'↑':'↓','Floor '+(step.toFloor+1),()=>info.visit(step.toFloor))
+    if([1,2].includes(layout.profile)){
+      const room=layout.rooms.find(r=>r.role===2)
+      if(room)pin({a:room.position.a+Math.floor(room.width/2),b:room.position.b+Math.floor(room.height/2)},'G','Goal')
+    }
+  }
+  const legend=$('legend')
+  legend.replaceChildren()
+  function chip(color,name){
+    const span=document.createElement('span'), swatch=document.createElement('i')
+    swatch.style.background=color
+    span.append(swatch,name)
+    legend.append(span)
+  }
+  for(const kind of [...new Set(level.cells)].sort((a,b)=>a-b)){
+    if(kind===0)continue
+    if(kind===8&&layout.village){
+      if(layout.village.plots.some(p=>p.kind===1))chip('#bd5336','House')
+      if(layout.village.plots.some(p=>p.kind===2))chip('#516b88','Workshop')
+    }else chip(colors[kind],EBgsCellKind[kind])
+  }
+  if(layout.dwelling || layout.profile===1)chip('#736d7c','Wall edge')
+  const notes=pins.filter(p=>p.name).map(p=>p.label+' · '+p.name)
+  if(layout.village)notes.push(layout.village.plots.length+' buildings')
+  if([1,2].includes(layout.profile))notes.push(layout.rooms.length+' rooms',layout.connections.length+' links')
+  $('sites').textContent=notes.join('   /   ')
+  project()
+  fit()
+}
+function magnify(factor,u=0,v=0){
   const next=Math.max(.5,Math.min(12,zoom*factor))
-  x=u+(x-u)*next/zoom
-  y=v+(y-v)*next/zoom
+  panX=u+(panX-u)*next/zoom
+  panY=v+(panY-v)*next/zoom
   zoom=next
   draw()
 }
-document.querySelector('#fit').onclick=fit
-document.querySelector('#in').onclick=()=>magnify(1.4)
-document.querySelector('#out').onclick=()=>magnify(1/1.4)
+$('fit').onclick=fit
+$('in').onclick=()=>magnify(1.4)
+$('out').onclick=()=>magnify(1/1.4)
 canvas.onwheel=e=>{
   e.preventDefault()
   magnify(e.deltaY<0?1.2:1/1.2,e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2)
 }
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId)
-  drag=[e.clientX-x,e.clientY-y]
+  press=[e.clientX,e.clientY]
+  drag=[e.clientX-panX,e.clientY-panY]
+}
+canvas.onclick=e=>{
+  if(!board||!press||Math.hypot(e.clientX-press[0],e.clientY-press[1])>6)return
+  const marker=actions.find(p=>Math.hypot(e.offsetX-p.x,e.offsetY-p.y)<14)
+  if(marker){marker.action();return}
+  const [a,b]=board.ground((e.offsetX-canvas.clientWidth/2-panX)/unit()+board.width/2,(e.offsetY-canvas.clientHeight/2-panY)/unit()+board.height/2)
+  const place=meta.buildings.find(({footprint:f})=>a>=f.origin.a&&a<f.origin.a+f.width&&b>=f.origin.b&&b<f.origin.b+f.height)
+  if(place)meta.enter(place.id)
 }
 canvas.onlostpointercapture=()=>{drag=null}
-canvas.onpointerleave=()=>{cell.value=''}
+canvas.onpointerleave=()=>{$('cell').value=''}
 canvas.onpointermove=e=>{
-  if(!cells)return
-  if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];draw()}
-  const a=Math.floor((e.offsetX-canvas.clientWidth/2-x)/scale()+width/2)
-  const b=Math.floor((e.offsetY-canvas.clientHeight/2-y)/scale()+height/2)
-  cell.value=a>=0&&a<width&&b>=0&&b<height ? a+', '+b+' · '+EBgsCellKind[cells[b*width+a]] : ''
+  if(!board)return
+  if(drag){panX=e.clientX-drag[0];panY=e.clientY-drag[1];draw()}
+  const [a,b]=board.ground((e.offsetX-canvas.clientWidth/2-panX)/unit()+board.width/2,(e.offsetY-canvas.clientHeight/2-panY)/unit()+board.height/2)
+  const kind=board.at(a,b)
+  $('cell').value=kind<0?'':(relief?'Ground · ':'')+a+', '+b+' · '+EBgsCellKind[kind]
 }
 canvas.onkeydown=e=>{
-  if(['+','=','-'].includes(e.key)) magnify(e.key==='-'?1/1.4:1.4)
+  if(['+','=','-'].includes(e.key))magnify(e.key==='-'?1/1.4:1.4)
+  else if(relief&&['q','e'].includes(e.key))rotate(e.key==='q'?-30:30)
   else if(e.key.startsWith('Arrow')){
     e.preventDefault()
-    x+=e.key==='ArrowLeft'?30:e.key==='ArrowRight'?-30:0
-    y+=e.key==='ArrowUp'?30:e.key==='ArrowDown'?-30:0
+    panX+=e.key==='ArrowLeft'?30:e.key==='ArrowRight'?-30:0
+    panY+=e.key==='ArrowUp'?30:e.key==='ArrowDown'?-30:0
     draw()
   }
 }
