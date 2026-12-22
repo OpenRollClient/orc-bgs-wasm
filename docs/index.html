@@ -4,9 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Battlegrounds · OpenRollClient</title>
 <link rel="stylesheet" href="style.css">
-<header><div><a href="https://github.com/OpenRollClient" class="brand"><img src="https://avatars.githubusercontent.com/u/294596048?v=4" alt="" width="36" height="36">OpenRollClient</a><nav><a href="#design">Design</a><a href="#examples">Examples</a><a href="https://github.com/OpenRollClient/orc-bgs-wasm">GitHub ↗</a></nav></div></header>
+<header><div><a href="https://github.com/OpenRollClient" class="brand"><img src="orc.png" alt="OpenRollClient" width="36" height="36">OpenRollClient</a><nav><a href="#design">Design</a><a href="#examples">Examples</a><a href="https://github.com/OpenRollClient/orc-bgs-wasm">GitHub ↗</a></nav></div></header>
 <main>
-<div class="intro"><div><small>BGS &nbsp; / &nbsp; WEBASSEMBLY &nbsp; 0.1.0</small><h1>Battlegrounds</h1></div><p>Explore a furnished stronghold. Select a room to inspect its occupants, hidden routes and defenses.</p></div>
+<div class="intro"><div><small>BGS &nbsp; / &nbsp; WEBASSEMBLY &nbsp; 0.1.0</small><h1>Battlegrounds</h1></div><p>Explore a furnished stronghold, natural cave or coastal village. Select a room to inspect occupants, hidden routes and defenses, and play non-combat jail and cave objectives directly on the board.</p></div>
+<div class="presetBar"><span>Direct playable examples:</span><a href="?example=jail">Jail gates</a><a href="?example=puzzle">Runed seal</a><a href="?example=rescue">Captive rescue</a><a href="?example=treasure">Relic cache</a><a href="?example=special">Whispering offer</a><a href="?example=trap">Snare gallery</a></div>
 <section class="studio">
 <form id="controls">
 <div class="row"><h2>Board settings</h2><button type="button" id="reset" class="link">Reset</button></div>
@@ -23,7 +24,7 @@
 <div class="row tools"><select id="floor" aria-label="Floor" hidden><option>Ground</option><option>Upper</option></select><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="in" aria-label="Zoom in">+</button></div></div>
 <div class="trail"><label id="places">Location<select id="place"></select></label><button id="back" hidden>Return outside</button><label id="roomPicker" hidden>Inspect<select id="room"></select></label><label class="switch" id="gmWrap"><input id="gm" type="checkbox" checked> GM</label><label class="switch"><input id="labels" type="checkbox" checked> Labels</label></div>
 <div id="view"><div id="camera" hidden><button id="left" aria-label="Rotate left">↶</button><select id="tilt" aria-label="View angle"><option value="30">Low</option><option value="42" selected>Isometric</option><option value="62">High</option></select><button id="right" aria-label="Rotate right">↷</button></div><canvas id="map" tabindex="0" aria-label="Generated board. Use arrow keys to pan and plus or minus to zoom."></canvas><output id="cell"></output></div>
-<div id="inventory" hidden></div><div id="route"></div><div id="legend"></div><div id="sites"></div>
+<div id="objective" hidden></div><div id="inventory" hidden></div><div id="route"></div><div id="legend"></div><div id="sites"></div>
 <div class="foot"><span id="stats"></span><span>Drag to pan · Scroll to zoom</span></div>
 </article>
 </section>
@@ -47,25 +48,15 @@
 <section class="request"><div class="bar"><h2>Request JSON</h2><div class="row"><button id="copy">Copy</button><a id="download" class="button">Download</a></div></div>
 <details><summary id="caption">Last generated board</summary><pre id="json"></pre></details></section>
 <section id="design"><small>FIELD GUIDE</small><h2>Design a place worth exploring</h2>
-<p>Choose a village building on the map or in Location. Follow its doors to a floor plan, change floors at a staircase and return to the street. Turn on 3D and use ↶ and ↷ or Q and E to inspect the scene.</p>
+<p>Choose a village building on the map or in Location. Follow its doors to a floor plan, change floors at a staircase and return to the street. Turn on 3D and use ↶ and ↷ or Q and E to inspect the scene. Jail rooms show connected bars and a distinct cell gate along the cell boundary; beds and other room programs are placed by the same furnishing pass in both views.</p>
+<p><strong>Cave:</strong> sculpted organic galleries are generated from the prepared request. Find the <strong>FER</strong> (final encounter room) marker for one of seven objectives, then return to the <strong>R</strong> entry marker. Non-combat objectives never gain an automatic guard. The contextual objective panel opens automatically at a non-combat FER; click its interaction markers on the 2D or 3D board to focus each point and resolve the puzzle, rescue, relic, offer or snare in the panel. <strong>Jail:</strong> choose Room with purpose Prison or Holding cell, or inspect a Jail room; paired keys and cell gates are labelled in order, opened gates change colour, and each matching key opens only its own gate. Reset replays an objective; the adventure download keeps its state. <strong>Village:</strong> choose Auto or Inland, River, Lake, Coast or Beach. The well, shoreline setback cells, sand and water are drawn from the same physical fill in 2D and 3D; Auto resolves reproducibly from the seed.</p>
 <p>Use <strong>Download adventure</strong> for the complete draft including interiors, finishes, connections and staged encounters. <strong>Request JSON</strong> is the exact solver input for the selected location. A standalone room uses the dungeon solver with a single chamber. Roofs and wall heights are illustrative.</p>
-<a href="https://github.com/OpenRollClient/orc-bgs-wasm/tree/main/design">Read the game design guide ↗</a></section>
+<a href="https://github.com/OpenRollClient/orc-bgs-wasm/blob/main/design/05-caves-villages.md">Read the cave, room and village guide ↗</a> · <a href="https://github.com/OpenRollClient/orc-bgs-wasm/tree/main/design">All design guides ↗</a></section>
 <section id="examples"><small>DEVELOPER GUIDE</small><h2>Rebuild the board</h2>
 <p>Download the request above as <code>request.json</code>. The same complete request and solver version reproduce the layout. Zero is a valid seed. A seed alone does not capture dimensions, room positions or other constraints.</p>
-<p>In City, choose a district to see individual blocks move with the seed. Overview shows the shared street plan. In Dwelling, switch floors above the map. In Village, give the bridge enough cells to span the river.</p><p>Build a separate encounter or loot generator with the <a href="https://github.com/OpenRollClient/orc-bgs-wasm/blob/main/design/04-placement.md">placement guide</a> and <a href="https://github.com/OpenRollClient/orc-bgs-wasm/blob/main/docs/place-example.mjs">runnable example</a>. GM hides map annotations when unchecked. Keep the complete adventure private.</p><h3>Bun</h3><p>Save <a href="generate.mjs" download>generate.mjs</a> beside the request, then run</p><pre>bun add @openrollclient/bgs@0.1.0
-bun run generate.mjs request.json</pre>
-<h3>Browser · ES modules</h3><p>Save this HTML beside the request in a copy of <a href="https://github.com/OpenRollClient/orc-bgs-wasm/tree/main/docs">docs</a>. Serve the folder over HTTP. The <a href="worker.js">playground worker</a> runs the same solver off the main thread.</p>
-<pre>&lt;script type="module"&gt;
-import { initializeBgs } from './bgs/index.js'
-const bytes = await fetch('./bgs/kernel.wasm').then(r =&gt; r.arrayBuffer())
-const engine = await initializeBgs(bytes)
-if (!engine.ok) throw Error(engine.error.message)
-const request = await fetch('./request.json').then(r =&gt; r.json())
-const result = engine.kernel.generate(request)
-if (!result.ok) throw Error(result.error.message)
-document.body.append(result.layout.width + ' × ' + result.layout.height)
-console.log(result.layout.cells)
-&lt;/script&gt;</pre>
+<p>In City, choose a district to see individual blocks move with the seed. Overview shows the shared street plan. In Dwelling, switch floors above the map. In Village, give the bridge enough cells to span the river.</p><p>Build a separate encounter or loot generator with the <a href="https://github.com/OpenRollClient/orc-bgs-wasm/blob/main/design/04-placement.md">placement guide</a> and <a href="https://github.com/OpenRollClient/orc-bgs-wasm/blob/main/docs/place-example.mjs">runnable example</a>. GM hides map annotations when unchecked. Keep the complete adventure private.</p><h3>Bun</h3><p>From this docs folder, save the request as <code>request.json</code> and run</p><pre>bun run generate.mjs request.json</pre>
+<p>The script loads the neighbouring browser modules and kernel. Cave requests are sculpted before export, so the printed layout matches the preview; generated requests replay from their recorded seed and exact fields.</p>
+<p>Public examples are Bun-only. Serve this docs folder locally to use the browser preview; the request JSON and solver version reproduce the same board.</p>
 <p>Cells are row-major. Read column <code>a</code>, row <code>b</code> at <code>b * width + a</code>. The preview adds symbols for readability. They do not change the generated cells.</p>
 </section>
 <footer><a href="https://github.com/OpenRollClient/bgs">JavaScript wrapper ↗</a><a href="bgs/THIRD-PARTY-NOTICES.txt">Third-party notices</a></footer>

@@ -53,6 +53,32 @@ Continue at [Workshop 2](02-buildings.md#the-workshop-after-the-bell) in the raw
 
 For the linked example, use the raw [Dwelling fixture](../docs/fixtures/dwelling-v1.json) with seed `896831629`. Protect the street approach (38,9), shop door (37,9), indoor entry (14,2), first passage (14,3) and stair landing (14,22) on both floors. The ledger is in room 202 upstairs. These coordinates belong to this fixture pair. Use the actual returned doors and rooms for a generated apothecary.
 
+
+## Playable non-combat objectives in the playground
+
+The GitHub Pages demo now runs the shared pure plan API from [objectives.js](../docs/objectives.js): `planEncounters`, `initialEncounterState` and `applyEncounterAction`. These are the same functions used by the Bun tests. The plan is serializable data bound to real placements; applying an action returns a new state without mutating the old one.
+
+Direct presets use safe query parameters and tested seeds: [`?example=jail`](../docs/index.html?example=jail) (Room seed 0, 10 × 10, two cells), [`?example=puzzle`](../docs/index.html?example=puzzle) (Cave seed 173), [`?example=rescue`](../docs/index.html?example=rescue) (Cave seed 21), [`?example=treasure`](../docs/index.html?example=treasure) (Cave seed 108), [`?example=special`](../docs/index.html?example=special) (Cave seed 83) and [`?example=trap`](../docs/index.html?example=trap) (Cave seed 3). Each Cave preset has a multi-cell FER at least 9 × 9.
+
+The contextual objective panel opens automatically at a non-combat FER or when a Jail is inspected. Interaction markers sit on the actual 2D and 3D board cells; clicking a marker focuses that cell and selects its card in the panel. Open gates render differently from closed gates, resolved markers gain a check, and the panel reports progress, feedback, recorded consequences and a Reset button for replay. Raw internal ids and flags never appear in the interface, and the correct rune, relic name and trap tell stay hidden until the matching clue is read, cache opened or snare inspected.
+
+**Staging rules.** Choosing a non-combat FER in the encounter workshop yields the objective plan with no automatic hostiles or traps. Rerolling changes only the staging seed: visited objective progress stays in `plan.objectiveStates`, and objective cells remain reserved. Download adventure includes those states; the raw Request JSON remains the exact solver input.
+
+**Designer findings that shaped this pass**
+
+- **No scenery-only objectives.** Every objective node must support a real action and change state; decorative props are not listed as objective cards.
+- **No identical rooms.** Vary chamber dimensions and kits across the seed matrix rather than repeating one template; the tested Cave presets each have a distinct purpose and room layout.
+- **Keep an ordinary route around locked cells.** A jail key and keeper side must stay reachable while the cell interior is closed; closed cells remain separate from the ordinary circulation route.
+- **Closed cells stay separated.** Multiple cells do not merge into one sealed blob; each contributes its own boundary, gate and interior reservation.
+- **Each matching key opens only one gate.** Keys carry a lock identity and cannot open another cell; collecting a key is a one-time consequence.
+- **Rescue uses a keeper key and releases a named captive.** Unlocking the cage is only a step; completion requires the named captive’s release and a safe outcome.
+- **A wrong rune retries without progress loss.** Wrong choices return `retry` with an unchanged state; the clue must be read first and no rune is spoiled before it.
+- **One relic grant only.** The cache opens first, the named relic is collected once, and repeated collection is refused even after reload.
+- **A mutually exclusive offer.** Accept and refuse both complete the sanctum, but accepting blocks refusing and vice versa; the chosen consequence persists.
+- **A snare must be inspected and disarmed.** The tell is hidden until inspection; disarming early or crossing without disarming triggers a durable warning consequence, and a disarmed snare cannot fire again.
+- **No completion by shortcut.** Skip predicates reject out-of-order actions, duplicate effects are not recorded twice, and failed evaluation never mutates saved state.
+- **Retreat remains free.** Reset is an explicit replay, not an automatic wipe when the board is revisited.
+
 ## Draft contract
 
 Keep the solved request intact. Call `stage(layout, level, seed, options)` separately for each level. Changing the staging seed changes candidate ordering without rebuilding the board. Preserve the exact board request, site and floor, staging seed, options and draft algorithm revision together for replay.
@@ -66,6 +92,7 @@ Keep the solved request intact. Call `stage(layout, level, seed, options)` separ
 | `spawns[]` | Each entry carries `id`, `anchorId`, `cell`, `creatureSlug`, `count` of one, `flags`, `brain`, `type` and `facing`. The consumer must resolve the slug and validate the footprint. |
 | `traps[]` | Each entry carries `id`, `cell`, `clueCell`, `clue`, `trigger`, `effect` and `counter`. A clue square suggests a place to reveal information. |
 | `requested`, `shortfall` | Compare requested counts to each returned array. Shortfall totals the unplaced creatures and traps. Accept fewer, revise the brief or try a new staging seed. |
+| `objective`, `combat`, `nodes`, `encounter`, `retreat` | Present when the non-combat FER is targeted. Spawns and traps are empty; nodes are the shared objective plan and progress is stored separately in the adventure plan. |
 
 Use the [positioner](../docs/places.js) when a different generator chooses who appears and why. On a furnished Dungeon floor, a rescue generator can request one guard position and choose its own guard profile.
 

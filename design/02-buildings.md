@@ -41,11 +41,11 @@ The [placement pass](../docs/places.js) uses room purpose to arrange objects aro
 | --- | --- | --- |
 | Dormitory | Beds grouped along a wall, a chest and a light | Can someone search the chest without waking the sleepers? |
 | Treasury | Chests, gold and an alarm plate at the objective | Can the party notice the raised tile before gathering the gold? |
-| Jail | Bars, a cage and a key, preferably on a dead end | Who can get to the key before a guard arrives? |
+| Jail | One or more separated barred cells, a distinct gate and matched key per cell, and a clear keeper aisle | Which key opens which gate, and who can reach the keeper side before a guard arrives? |
 | Headquarters | A table, desk, benches and orders near the treasury | Which records reveal the route to the objective? |
 | Food storage | Barrels, sacks, shelves and food near the kitchen when possible | Can the party divert supplies without closing the kitchen route? |
 
-A small room may fit only part of a set. Inspect the returned placements. A row of bars suggests confinement, while the game still needs to decide which boundaries actually lock. Caves use natural props such as crystal, bone and mushrooms. A secret door can conceal an existing shortcut in a dungeon or cave only if closing that doorway leaves the rest of the reachable floor connected. See [encounter placement](03-encounters.md#draft-contract) for reserving these routes and claiming positions.
+A small room may fit only part of a set. Larger jails now contain multiple separated barred cells with a distinct gate and matching key per cell; each matching key opens only its gate and the demos show open versus closed gates. The keeper aisle must stay clear outside the cells so every key and gate remains usable. The game still decides which boundaries actually lock and whether a rejected layout becomes Storage. Caves use natural props such as crystal, bone and mushrooms, plus the final encounter room objective kit. A secret door can conceal an existing shortcut in a dungeon or cave only if closing that doorway leaves the rest of the reachable floor connected. See [rooms, caves and villages](05-caves-villages.md) and [encounter placement](03-encounters.md#draft-contract).
 
 ## Generate for a purpose
 

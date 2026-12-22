@@ -1,4 +1,6 @@
 import { EBgsProfile, EBgsVillageBuilding } from './bgs/types.js'
+import { prepareCave } from './cave.js'
+import { planVillageGeography } from './village.js'
 
 export const settings = {
   Dungeon: [
@@ -40,8 +42,9 @@ function random(seed) {
 export function prepare(request) {
   if (![EBgsProfile.Dungeon, EBgsProfile.Cave, EBgsProfile.Village].includes(request.profile)) return request
   const { params, ...raw } = request.params ? request : defaults(request)
+  if (raw.profile === EBgsProfile.Cave) return prepareCave(raw, params, random(raw.seed ^ 0xace59ab3))
   const plan = request.profile === EBgsProfile.Village ? village : dungeon
-  return plan(raw, params, random(raw.profile === EBgsProfile.Cave ? raw.seed ^ 0xace59ab3 : raw.seed))
+  return plan(raw, params, random(raw.seed))
 }
 
 function dungeon(request, { count, size, gap, loops }, pick) {
@@ -161,6 +164,26 @@ function dungeon(request, { count, size, gap, loops }, pick) {
 function village(request, { buildings, workshops }, pick) {
   // Keep both banks buildable as the river widens. A central high street
   // links the two junctions, with side lanes for additional frontage.
+  if (request.village?.geography !== undefined) return geographyVillage(request, { buildings, workshops }, pick)
+  return legacyVillage(request, { buildings, workshops }, pick)
+}
+
+function drawPlots(buildings, workshops, pick) {
+  return Array.from({ length: buildings }, (_, i) => {
+    const shop = pick(buildings - i) < workshops
+    if (shop) workshops--
+    const large = i < buildings - 4
+    return {
+      id: i + 1,
+      kind: shop ? EBgsVillageBuilding.Workshop : EBgsVillageBuilding.House,
+      width: large ? 4 + pick(2) : 3,
+      height: large ? 3 + pick(3) : 3
+    }
+  })
+}
+
+function legacyVillage(request, { buildings, workshops }, pick) {
+  // Keep direct requests without a geography on the original straight river.
   const width = 38 + request.village.riverWidth, height = 25
   const west = 10 + pick(3), east = width - 11 - pick(3)
   const center = 11 + pick(3)
@@ -179,18 +202,43 @@ function village(request, { buildings, workshops }, pick) {
     terminals[4].a+=4
     terminals[5].a+=5
   }
-  // Draw the requested mix without replacement. Give the larger buildings
-  // first choice of frontage, leaving compact plots to fill the gaps.
-  const plots = Array.from({ length: buildings }, (_, i) => {
-    const shop = pick(buildings - i) < workshops
-    if (shop) workshops--
-    const large = i < buildings - 4
-    return {
-      id: i + 1,
-      kind: shop ? EBgsVillageBuilding.Workshop : EBgsVillageBuilding.House,
-      width: large ? 4 + pick(2) : 3,
-      height: large ? 3 + pick(3) : 3
-    }
-  })
+  const plots = drawPlots(buildings, workshops, pick)
   return { ...request, width, height, village: { ...request.village, arrival, terminals, plots } }
+}
+
+function geographyVillage(request, { buildings, workshops }, pick) {
+  const width = Math.max(Number.isInteger(request.width) && request.width >= 12 ? request.width : 0, 40 + buildings)
+  const height = Math.max(Number.isInteger(request.height) && request.height >= 12 ? request.height : 0, 32 + buildings)
+  const plots = drawPlots(buildings, workshops, pick)
+  const plan = planVillageGeography({
+    width,
+    height,
+    seed: request.seed,
+    geography: request.village.geography,
+    riverWidth: request.village.riverWidth ?? 2,
+    bridgeBudget: request.village.bridgeBudget ?? 2
+  })
+  const blocked = [...(Array.isArray(request.blocked) ? request.blocked : []), ...plan.blocked]
+  const seen = new Set()
+  const canonicalBlocked = blocked.filter(cell => {
+    const key = cell.a + ',' + cell.b
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  return {
+    ...request,
+    width,
+    height,
+    blocked: canonicalBlocked,
+    village: {
+      arrival: plan.arrival,
+      terminals: plan.terminals,
+      plots,
+      water: plan.water,
+      riverWidth: 0,
+      bridgeBudget: request.village.bridgeBudget ?? 2,
+      ...(request.village.placementSeed === undefined ? {} : { placementSeed: request.village.placementSeed })
+    }
+  }
 }

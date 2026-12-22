@@ -9,6 +9,7 @@
 | [1 · Spaces and travel](01-spaces.md) | Why take this route? | Entry, objective, alternative routes, crossings and the effect of losing one |
 | [2 · Buildings and rooms](02-buildings.md) | Who uses this space and where can I go next? | Building identity, room purpose, materials, thresholds, landings and the return journey |
 | [3 · Encounters with a way out](03-encounters.md) | What can I notice and do before trouble starts? | Warning, trigger, occupied cells, counterplay, retreat and aftermath |
+| [5 · Caves, rooms and villages](05-caves-villages.md) | What is a FER, how are rooms furnished, and how do village settings differ? | Objective variants, room programs, jail boundary bars, geological setbacks and the inland well |
 
 [4 · Placement API](04-placement.md) explains how other generators can use prepared rooms, reserve positions and handle shortfalls.
 
@@ -17,8 +18,9 @@
 1. Generate Village with seed **1562736246**. Find the bridge, then a workshop. Ask who needs the crossing open at dawn. Let the players choose between visiting the smith first and approaching the guildhall directly.
 2. Enter building 1, the guildhall. On the ground floor ask for permission to inspect the records. Switch to 3D and turn the model to see where the walls break. Follow the stairs and return to the same building. Give the players a reason to return after dark.
 3. Stage a parley. Compare the creature positions with the route to the exit. Explain what the witnesses want. If you cannot explain why a trap belongs here, set traps to zero. Download the adventure plan before changing boards.
-4. Generate Dungeon with seed **0**. Put the records in objective room 120 and a witness in side chamber 80. Give one approach a noisy guard patrol and the other a visible flood mark. Ask the players to point out their escape route before committing. Compare Cave at the same seed. Room 80 now connects two parts of the map. Ask how that changes where the witness could hide.
+4. Generate Dungeon with seed **0**. Put the records in objective room 120 and a witness in side chamber 80. Give one approach a noisy guard patrol and the other a visible flood mark. Ask the players to point out their escape route before committing. Compare Cave at the same seed. Its cut ring keeps the entry and final encounter room close across the gap while the dry route walks the long way around. Ask how the chosen FER objective changes where the witness or clue could hide.
 5. For a fully scripted example play [The bell under the causeway](03-encounters.md#play-now--the-bell-under-the-causeway). It uses the repository’s small raw fixtures. The interactive presets prepare different solver requests. Save the entire request when sharing a map.
+6. Try the direct non-combat presets: `?example=jail`, `?example=puzzle`, `?example=rescue`, `?example=treasure`, `?example=special` and `?example=trap`. Click interaction markers on the 2D/3D board, follow ordered actions in the objective panel, inspect consequences and Reset to replay. The guide records designer findings on paired keys/gates, named captives, rune retries, one relic grant, mutually exclusive offers, snare inspection and blocking completion shortcuts.
 
 ## Decisions that changed during review
 
@@ -43,4 +45,4 @@
 
 **Before expanding the catalogue**, test a flooded cave, a staffed inn and a defended gate with unfamiliar players. Record the first wrong turn, the clue they acted on and whether a different route changed the outcome. Rework any location where the GM has to invent a missing connection. The chapters give specific acceptance checks and examples for each step.
 
-Run `bun test playground.test.mjs layouts.test.mjs adventure.test.mjs` from the repository root for the reproducible checks. Human playtests and campaign integration remain separate milestones.
+Run `bun test` from the repository root for the full public suite, including `objectives.test.mjs` for the shared objective plan API and presets. Human playtests and campaign integration remain separate milestones.
